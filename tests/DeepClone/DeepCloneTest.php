@@ -4507,7 +4507,10 @@ class DeepCloneTest extends TestCase
             $this->assertSame('deepclone_to_array(): serializing a closure over the named callable "strlen" requires enabling the "allow_named_closures" option; do it only if you trust the input', $e->getMessage());
         }
 
-        $payload = deepclone_to_array(trim(...), allow_named_closures: true);
+        // The first-class callable syntax needs PHP 8.1, and this file is parsed by older versions
+        $closure = \PHP_VERSION_ID >= 80100 ? eval('return trim(...);') : \Closure::fromCallable('trim');
+
+        $payload = deepclone_to_array($closure, null, true);
 
         try {
             deepclone_from_array($payload);
