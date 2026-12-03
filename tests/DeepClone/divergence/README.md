@@ -26,9 +26,11 @@ reported as flaky, and they do not fail the job.
 
 ```sh
 composer install
-curl -fsSL https://raw.githubusercontent.com/php/php-src/PHP-8.6/run-tests.php -o run-tests.php
-php tests/DeepClone/divergence/run.php --run-tests=run-tests.php --show-diff
+php tests/DeepClone/divergence/run.php --show-diff
 ```
+
+The harness downloads the `run-tests.php` of the running version of PHP from the
+matching branch of php-src. Pass `--run-tests=FILE` to use another one.
 
 ## The known divergences
 
