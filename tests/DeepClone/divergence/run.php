@@ -252,15 +252,23 @@ function prepareSuite(string $testsDir, string $tmpDir): bool
 
 /**
  * Downloads the run-tests.php that goes with the running version of PHP.
+ *
+ * The branches of php-src hold the run-tests.php of each version, so that the
+ * tests of the extension run with the harness of the version they run on.
  */
 function downloadRunTests(string $tmpDir, string $version): string
 {
     $file = $tmpDir.'/run-tests.php';
     $url = sprintf('https://raw.githubusercontent.com/php/php-src/PHP-%s/run-tests.php', $version);
 
+    printf("Downloading %s\n", $url);
+
     $content = @file_get_contents($url);
 
-    if (false === $content || '' === $content) {
+    if (false === $content || !str_contains($content, '<?php')) {
+        fwrite(STDERR, sprintf("Could not download %s.\n", $url));
+        fwrite(STDERR, "Pass a run-tests.php with --run-tests=FILE instead.\n");
+
         return $file;
     }
 
