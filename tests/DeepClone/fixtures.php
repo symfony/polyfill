@@ -11,6 +11,30 @@
 
 namespace Symfony\Polyfill\Tests\DeepClone;
 
+class DeepCloneBox
+{
+    public string $label = '';
+    public int $count = 0;
+}
+
+class DeepCloneLabel
+{
+    public $text = 'default';
+
+    public function __toString(): string
+    {
+        echo "__toString() called\n";
+
+        return $this->text;
+    }
+}
+
+class DeepCloneUser
+{
+    public DeepCloneStatus $status;
+    public ?DeepCloneMissing $missing = null;
+}
+
 enum DeepCloneColor
 {
     case Red;
