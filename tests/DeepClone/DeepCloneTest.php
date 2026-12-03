@@ -4550,6 +4550,116 @@ class DeepCloneTest extends TestCase
         $this->assertSame(5, $r('hello'));
     }
 
+    public function testTheNamedClosureOptInMessagesAreTheSame()
+    {
+        try {
+            deepclone_to_array(\Closure::fromCallable('strlen'));
+            $this->fail('An exception was expected.');
+        } catch (\ValueError $e) {
+            $this->assertSame('deepclone_to_array(): serializing a closure over the named callable "strlen" requires enabling the "allow_named_closures" option; do it only if you trust the input', $e->getMessage());
+        }
+
+        $payload = deepclone_to_array(trim(...), allow_named_closures: true);
+
+        try {
+            deepclone_from_array($payload);
+            $this->fail('An exception was expected.');
+        } catch (\ValueError $e) {
+            $this->assertSame('deepclone_from_array(): resolving a closure over a named callable requires enabling the "allow_named_closures" option; do it only if you trust the input', $e->getMessage());
+        }
+    }
+
+    public function testFromArrayChecksTheTypeOfThePropertiesWithoutConvertingTheValues()
+    {
+        // Like unserialize(), deepclone_from_array() does not convert an object to
+        // a string: __toString() would run on an object that might not be
+        // hydrated yet.
+        $payload = [
+            'classes' => [DeepCloneBox::class, DeepCloneLabel::class],
+            'objectMeta' => [0, 1],
+            'prepared' => 0,
+            'properties' => ['stdClass' => ['label' => [0 => 1], 'text' => [1 => 'hydrated'], 'count' => [0 => '42']]],
+            'resolve' => ['stdClass' => ['label' => [0 => true]]],
+        ];
+
+        try {
+            deepclone_from_array($payload);
+            $this->fail('An exception was expected.');
+        } catch (\TypeError $e) {
+            $this->assertSame('Cannot assign '.DeepCloneLabel::class.' to property '.DeepCloneBox::class.'::$label of type string', $e->getMessage());
+        }
+
+        // Scalars are still converted
+        unset($payload['properties']['stdClass']['label'], $payload['resolve']);
+        $this->assertSame(42, deepclone_from_array($payload)->count);
+    }
+
+    public function testFromArrayReturnsTheOrdinaryValueOfAnUnmarkedReference()
+    {
+        $source = 3;
+
+        $this->assertSame(3, deepclone_from_array(['value' => &$source]));
+        $this->assertSame(3, deepclone_from_array(['classes' => '', 'objectMeta' => 0, 'prepared' => &$source]));
+
+        // The reference is dereferenced, the result is not bound to it
+        $result = deepclone_from_array(['value' => &$source]);
+        $source = 4;
+        $this->assertSame(3, $result);
+    }
+
+    public function testHydrateResolvesTheEnumOfAPropertyWhenItIsWritten()
+    {
+        $autoloaded = [];
+        $loader = static function (string $class) use (&$autoloaded): void {
+            $autoloaded[] = $class;
+
+            if (str_ends_with($class, 'DeepCloneStatus')) {
+                eval('namespace Symfony\Polyfill\Tests\DeepClone; enum DeepCloneStatus: string { case Active = "active"; }');
+            }
+        };
+
+        spl_autoload_register($loader);
+
+        try {
+            $user = deepclone_hydrate(DeepCloneUser::class, ['status' => 'active']);
+
+            $this->assertSame('active', $user->status->value);
+            // The types of the properties that are not written are not resolved
+            $this->assertNotContains('Symfony\Polyfill\Tests\DeepClone\DeepCloneMissing', $autoloaded);
+        } finally {
+            spl_autoload_unregister($loader);
+        }
+    }
+
+    public function testTheSerializeWarningsPrintTheNamesOfTheAnonymousClasses()
+    {
+        $messages = [];
+        set_error_handler(static function (int $type, string $message) use (&$messages): bool {
+            $messages[] = $message;
+
+            return true;
+        });
+
+        try {
+            deepclone_to_array(new class() {
+                public function __sleep() { return 'nope'; }
+                public function __wakeup(): void {}
+            });
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertCount(1, $messages);
+        $this->assertStringContainsString('class@anonymous', $messages[0]);
+
+        // Since PHP 8.6, the names are not cut at their first NUL byte
+        if (\PHP_VERSION_ID >= 80600) {
+            $this->assertStringContainsString("\0", $messages[0]);
+        } else {
+            $this->assertStringNotContainsString("\0", $messages[0]);
+        }
+    }
+
     private function skipIfExtensionKeepsLazyObjectsUninitialized(): void
     {
         if (\extension_loaded('deepclone') && !TestListenerTrait::$enabledPolyfills && version_compare(phpversion('deepclone'), '0.8.4', '<')) {
