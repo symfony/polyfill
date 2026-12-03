@@ -4498,13 +4498,23 @@ class DeepCloneTest extends TestCase
         $this->assertSame(5, $r('hello'));
     }
 
-    public function testTheNamedClosureOptInMessagesAreTheSame()
+    public function testTheNamedClosureOptInMessagesTellWhatToDo()
     {
+        $hint = '; alternatively, install the "deepclone" extension, which can reference callables declared in constant expressions';
+
         try {
             deepclone_to_array(\Closure::fromCallable('strlen'));
             $this->fail('An exception was expected.');
         } catch (\ValueError $e) {
-            $this->assertSame('deepclone_to_array(): serializing a closure over the named callable "strlen" requires enabling the "allow_named_closures" option; do it only if you trust the input', $e->getMessage());
+            $message = $e->getMessage();
+            $this->assertStringStartsWith('deepclone_to_array(): serializing a closure over the named callable "strlen" requires enabling the "allow_named_closures" option; do it only if you trust the input', $message);
+
+            // The polyfill hints at the extension, which can do more
+            if (TestListenerTrait::$enabledPolyfills) {
+                $this->assertStringEndsWith($hint, $message);
+            } else {
+                $this->assertStringNotContainsString('alternatively', $message);
+            }
         }
 
         // The first-class callable syntax needs PHP 8.1, and this file is parsed by older versions
@@ -4516,7 +4526,14 @@ class DeepCloneTest extends TestCase
             deepclone_from_array($payload);
             $this->fail('An exception was expected.');
         } catch (\ValueError $e) {
-            $this->assertSame('deepclone_from_array(): resolving a closure over a named callable requires enabling the "allow_named_closures" option; do it only if you trust the input', $e->getMessage());
+            $message = $e->getMessage();
+            $this->assertStringStartsWith('deepclone_from_array(): resolving a closure over a named callable requires enabling the "allow_named_closures" option; do it only if you trust the input', $message);
+
+            if (TestListenerTrait::$enabledPolyfills) {
+                $this->assertStringEndsWith($hint, $message);
+            } else {
+                $this->assertStringNotContainsString('alternatively', $message);
+            }
         }
     }
 

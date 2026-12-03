@@ -365,7 +365,7 @@ final class DeepClone
         // closure references (marker 1) are unaffected. The scan runs before
         // anything is instantiated so such a payload is rejected wholesale.
         if (!$allow_named_closures && self::payloadHasNamedClosure($data)) {
-            throw new \ValueError('deepclone_from_array(): resolving a closure over a named callable requires enabling the "allow_named_closures" option; do it only if you trust the input');
+            throw new \ValueError('deepclone_from_array(): resolving a closure over a named callable requires enabling the "allow_named_closures" option; do it only if you trust the input; alternatively, install the "deepclone" extension, which can reference callables declared in constant expressions');
         }
 
         // $expectedStates maps ids that flag a state replay to their wakeup
@@ -789,7 +789,7 @@ final class DeepClone
                     // method of that name, so it is gated behind
                     // allow_named_closures, which both ends must enable.
                     if (!$allowNamedClosures) {
-                        throw new \ValueError('deepclone_to_array(): serializing a closure over the named callable "'.$r->name.'" requires enabling the "allow_named_closures" option; do it only if you trust the input');
+                        throw new \ValueError('deepclone_to_array(): serializing a closure over the named callable "'.$r->name.'" requires enabling the "allow_named_closures" option; do it only if you trust the input; alternatively, install the "deepclone" extension, which can reference callables declared in constant expressions');
                     }
                     if (null !== $allowedSet && !isset($allowedSet['closure'])) {
                         throw new \ValueError('deepclone_to_array(): class "Closure" is not allowed');

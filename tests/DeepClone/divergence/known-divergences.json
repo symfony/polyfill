@@ -1,6 +1,8 @@
 {
     "default": {
+        "deepclone_from_array.phpt": "the polyfill adds a hint about the extension to the message of the named-closure opt-in",
         "deepclone_hydrate_dynamic_reference_deprecation.phpt": "the polyfill reports the deprecation from its own file, and it does not keep the reference on the dynamic property",
+        "deepclone_named_closure_optin.phpt": "the polyfill adds a hint about the extension to the message of the named-closure opt-in",
         "deepclone_named_closures_parent_methods.phpt": "PHP provides no way to create a closure over a static method of a parent class that keeps the class it is called on",
         "deepclone_rule_a_probe.phpt": "the polyfill does not round-trip the final internal classes that have a create_object handler",
         "deepclone_serializable_nested_contexts.phpt": "the polyfill cannot run the native serialization in a context of its own",
