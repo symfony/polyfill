@@ -18,6 +18,9 @@ jobs:
         name: "Divergence PHP ${{ matrix.php }}"
         runs-on: ubuntu-latest
 
+        env:
+            COMPOSER_ROOT_VERSION: 1.x-dev
+
         strategy:
             fail-fast: false
             matrix:
