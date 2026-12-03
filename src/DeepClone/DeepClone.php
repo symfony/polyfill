@@ -868,7 +868,7 @@ final class DeepClone
                 }
                 // Like serialize(), call it whatever its visibility
                 if (!\is_array($arrayValue = true === self::$classInfo[$class][2] ? $value->__serialize() : self::$classInfo[$class][2]->invoke($value))) {
-                    throw new \TypeError($class.'::__serialize() must return an array');
+                    throw new \TypeError(self::serializeName($class).'::__serialize() must return an array');
                 }
 
                 // Before PHP 8.3, Random\Randomizer::__serialize() returns its raw
