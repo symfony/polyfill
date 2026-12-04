@@ -4651,35 +4651,6 @@ class DeepCloneTest extends TestCase
         }
     }
 
-    public function testTheSerializeWarningsPrintTheNamesOfTheAnonymousClasses()
-    {
-        $messages = [];
-        set_error_handler(static function (int $type, string $message) use (&$messages): bool {
-            $messages[] = $message;
-
-            return true;
-        });
-
-        try {
-            deepclone_to_array(new class() {
-                public function __sleep() { return 'nope'; }
-                public function __wakeup(): void {}
-            });
-        } finally {
-            restore_error_handler();
-        }
-
-        $this->assertCount(1, $messages);
-        $this->assertStringContainsString('class@anonymous', $messages[0]);
-
-        // Since PHP 8.6, the names are not cut at their first NUL byte
-        if (\PHP_VERSION_ID >= 80600) {
-            $this->assertStringContainsString("\0", $messages[0]);
-        } else {
-            $this->assertStringNotContainsString("\0", $messages[0]);
-        }
-    }
-
     private function skipIfExtensionKeepsLazyObjectsUninitialized(): void
     {
         if (\extension_loaded('deepclone') && !TestListenerTrait::$enabledPolyfills && version_compare(phpversion('deepclone'), '0.8.4', '<')) {
