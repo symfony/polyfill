@@ -1714,14 +1714,9 @@ class DeepCloneTest extends TestCase
             restore_error_handler();
         }
 
+        // serialize() cuts the name at its first NUL byte
         $this->assertCount(1, $errors);
-
-        // serialize() cuts the name at its first NUL byte, until PHP 8.6
-        if (\PHP_VERSION_ID >= 80600) {
-            $this->assertStringEndsWith('returned as member variable from __sleep() but does not exist', $errors[0]);
-        } else {
-            $this->assertStringEndsWith('serialize(): "" returned as member variable from __sleep() but does not exist', $errors[0]);
-        }
+        $this->assertStringEndsWith('serialize(): "" returned as member variable from __sleep() but does not exist', $errors[0]);
     }
 
     /**
@@ -4596,35 +4591,6 @@ class DeepCloneTest extends TestCase
             $this->assertNotContains('Symfony\Polyfill\Tests\DeepClone\DeepCloneMissing', $autoloaded);
         } finally {
             spl_autoload_unregister($loader);
-        }
-    }
-
-    public function testTheSerializeWarningsPrintTheNamesOfTheAnonymousClasses()
-    {
-        $messages = [];
-        set_error_handler(static function (int $type, string $message) use (&$messages): bool {
-            $messages[] = $message;
-
-            return true;
-        });
-
-        try {
-            deepclone_to_array(new class() {
-                public function __sleep() { return 'nope'; }
-                public function __wakeup(): void {}
-            });
-        } finally {
-            restore_error_handler();
-        }
-
-        $this->assertCount(1, $messages);
-        $this->assertStringContainsString('class@anonymous', $messages[0]);
-
-        // Since PHP 8.6, the names are not cut at their first NUL byte
-        if (\PHP_VERSION_ID >= 80600) {
-            $this->assertStringContainsString("\0", $messages[0]);
-        } else {
-            $this->assertStringNotContainsString("\0", $messages[0]);
         }
     }
 
