@@ -1522,6 +1522,11 @@ class MbstringTest extends TestCase
         yield ['▶▶', '▶▶', 1, ' ', \STR_PAD_BOTH];
         yield ['▶▶', '▶▶', 0, ' ', \STR_PAD_BOTH];
         yield ['▶▶', '▶▶', -1, ' ', \STR_PAD_BOTH];
+        // No padding needed: the pad string and the pad type are not checked
+        yield ['▶▶', '▶▶', 2, '', \STR_PAD_RIGHT];
+        yield ['▶▶', '▶▶', 1, '', \STR_PAD_LEFT];
+        yield ['▶▶', '▶▶', -1, ' ', 123456];
+        yield ['', '', 0, '', 123456];
         // Empty input string
         yield ['  ', '', 2, ' ', \STR_PAD_BOTH];
         yield [' ', '', 1, ' ', \STR_PAD_BOTH];
@@ -1572,12 +1577,14 @@ class MbstringTest extends TestCase
 
     public static function mbStrPadInvalidArgumentsProvider(): iterable
     {
-        yield ['mb_str_pad(): Argument #3 ($pad_string)', '▶▶', 6, '', \STR_PAD_RIGHT];
-        yield ['mb_str_pad(): Argument #3 ($pad_string)', '▶▶', 6, '', \STR_PAD_LEFT];
-        yield ['mb_str_pad(): Argument #3 ($pad_string)', '▶▶', 6, '', \STR_PAD_BOTH];
+        $emptyPadString = 'mb_str_pad(): Argument #3 ($pad_string) '.(\PHP_VERSION_ID >= 80400 ? 'must not be empty' : 'must be a non-empty string');
+
+        yield [$emptyPadString, '▶▶', 6, '', \STR_PAD_RIGHT];
+        yield [$emptyPadString, '▶▶', 6, '', \STR_PAD_LEFT];
+        yield [$emptyPadString, '▶▶', 6, '', \STR_PAD_BOTH];
         yield ['mb_str_pad(): Argument #4 ($pad_type) must be STR_PAD_LEFT, STR_PAD_RIGHT, or STR_PAD_BOTH', '▶▶', 6, ' ', 123456];
         yield ['mb_str_pad(): Argument #5 ($encoding) must be a valid encoding, "unexisting" given', '▶▶', 6, ' ', \STR_PAD_BOTH, 'unexisting'];
-        yield ['mb_str_pad(): Argument #3 ($pad_string)', '▶▶', 6, '', 123456];
+        yield [$emptyPadString, '▶▶', 6, '', 123456];
         yield ['mb_str_pad(): Argument #5 ($encoding) must be a valid encoding, "unexisting" given', '▶▶', 6, '', 123456, 'unexisting'];
     }
 

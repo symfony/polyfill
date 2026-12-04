@@ -122,6 +122,11 @@ class Php83Test extends TestCase
         yield ['▶▶', '▶▶', 1, ' ', \STR_PAD_BOTH];
         yield ['▶▶', '▶▶', 0, ' ', \STR_PAD_BOTH];
         yield ['▶▶', '▶▶', -1, ' ', \STR_PAD_BOTH];
+        // No padding needed: the pad string and the pad type are not checked
+        yield ['▶▶', '▶▶', 2, '', \STR_PAD_RIGHT];
+        yield ['▶▶', '▶▶', 1, '', \STR_PAD_LEFT];
+        yield ['▶▶', '▶▶', -1, ' ', 123456];
+        yield ['', '', 0, '', 123456];
         // Empty input string
         yield ['  ', '', 2, ' ', \STR_PAD_BOTH];
         yield [' ', '', 1, ' ', \STR_PAD_BOTH];
