@@ -68,6 +68,8 @@ final class DeepClone
     private static array $simpleHydrators = [];
     private static array $shapes = [];
     private static array $typedPropertyKeys = [];
+    private static array $typedProperties = [];
+    private static ?\Closure $propertyTypeChecker = null;
     private static array $propertyScopes = []; // [class][key] = [declaring class, real name]; key is bare name, "\0*\0name", or "\0class\0name"
     private static array $classInfo = [];
     private static array $constExprIndex = [];
@@ -417,6 +419,7 @@ final class DeepClone
 
         return self::reconstruct(
             $data['prepared'],
+            null !== \ReflectionReference::fromArrayElement($data, 'prepared'),
             $meta,
             $classes,
             $numObjects,
@@ -1017,7 +1020,7 @@ final class DeepClone
         }
     }
 
-    private static function reconstruct($prepared, array $objectMeta, array $classes, int $numObjects, $properties, $resolve, $states, $refs, $preparedMask, $refMasks, ?array $allowedClasses, array $expectedStates)
+    private static function reconstruct($prepared, bool $preparedIsReference, array $objectMeta, array $classes, int $numObjects, $properties, $resolve, $states, $refs, $preparedMask, $refMasks, ?array $allowedClasses, array $expectedStates)
     {
         $objects = [];
         $placeholders = []; // [id] = class, for the objects that only __unserialize() can create
@@ -1355,7 +1358,7 @@ final class DeepClone
             throw new \ValueError('deepclone_from_array(): Argument #1 ($data) "objectMeta" entry '.$id.' flags object for state replay but no matching "states" entry was found');
         }
 
-        if (\is_int($prepared)) {
+        if (\is_int($prepared) && !$preparedIsReference) {
             if ($prepared >= 0) {
                 if ($prepared >= $numObjects) {
                     throw new \ValueError('deepclone_from_array(): Argument #1 ($data) "prepared" references unknown object id '.$prepared);
@@ -2533,10 +2536,16 @@ final class DeepClone
 
     private static function getHydrator($class)
     {
+        // The check runs in the scope of the polyfill, whatever the scope the properties are written in
+        $checker = self::$propertyTypeChecker ??= \Closure::bind(static function (mixed $object, string $name, mixed $value, ?string $scope): void {
+            self::verifyPropertyType($object, $name, $value, $scope);
+        }, null, self::class);
+
         // $objects by reference, which spares copying it to fetch its objects for writing
-        $baseHydrator = self::$hydrators['stdClass'] ??= static function ($properties, &$objects) {
+        $baseHydrator = self::$hydrators['stdClass'] ??= static function ($properties, &$objects) use ($checker) {
             foreach ($properties as $name => $values) {
                 foreach ($values as $i => $v) {
+                    $checker($objects[$i] ?? null, $name, $v, null);
                     $objects[$i]->$name = $v;
                 }
             }
@@ -2554,7 +2563,16 @@ final class DeepClone
         $classReflector = self::$reflectors[$class] ?? new \ReflectionClass($class);
 
         if (!$classReflector->isInternal()) {
-            return $baseHydrator->bindTo(null, $class);
+            $scopeHydrator = static function ($properties, &$objects) use ($class, $checker) {
+                foreach ($properties as $name => $values) {
+                    foreach ($values as $i => $v) {
+                        $checker($objects[$i] ?? null, $name, $v, $class);
+                        $objects[$i]->$name = $v;
+                    }
+                }
+            };
+
+            return $scopeHydrator->bindTo(null, $class);
         }
 
         if ($classReflector->name !== $class) {
@@ -2688,6 +2706,103 @@ final class DeepClone
                 break;
             }
         }
+    }
+
+    /**
+     * Checks that an object fits the type of a property, without converting it, like unserialize() does.
+     *
+     * Converting an object to a string would call __toString() on an object that might not be hydrated yet.
+     */
+    private static function verifyPropertyType(mixed $object, string $name, mixed $value, ?string $scope): void
+    {
+        if (!\is_object($object) || !\is_object($value)) {
+            return;
+        }
+
+        $types = self::getTypedProperties(null === $scope ? $object::class : $scope);
+
+        if (!isset($types[$name])) {
+            return;
+        }
+
+        [$type, $declaringClass, $isPublic] = $types[$name];
+
+        if (null === $scope && !$isPublic) {
+            // The payload cannot target a non-public property under the "stdClass" scope
+            return;
+        }
+
+        if (self::acceptsObject($type, $value, $declaringClass)) {
+            return;
+        }
+
+        throw new \TypeError(\sprintf('Cannot assign %s to property %s::$%s of type %s', $value::class, $declaringClass, $name, $type));
+    }
+
+    /**
+     * Lists the typed properties of a class, with the class that declares them.
+     *
+     * @return array<string, array{0: \ReflectionType, 1: string, 2: bool}>
+     */
+    private static function getTypedProperties(string $class): array
+    {
+        if (isset(self::$typedProperties[$class])) {
+            return self::$typedProperties[$class];
+        }
+
+        $types = [];
+
+        for ($r = new \ReflectionClass($class); $r; $r = $r->getParentClass()) {
+            foreach ($r->getProperties() as $p) {
+                if ($p->isStatic() || $p->class !== $r->name || null === $type = $p->getType()) {
+                    continue;
+                }
+
+                $types[$p->name] ??= [$type, $r->name, $p->isPublic()];
+            }
+        }
+
+        return self::$typedProperties[$class] = $types;
+    }
+
+    /**
+     * Tells whether an object fits a type, without being converted to it.
+     */
+    private static function acceptsObject(\ReflectionType $type, object $value, string $declaringClass): bool
+    {
+        if ($type instanceof \ReflectionUnionType) {
+            foreach ($type->getTypes() as $t) {
+                if (self::acceptsObject($t, $value, $declaringClass)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if ($type instanceof \ReflectionIntersectionType) {
+            foreach ($type->getTypes() as $t) {
+                if (!self::acceptsObject($t, $value, $declaringClass)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        $name = $type->getName();
+
+        if ('mixed' === $name || 'object' === $name) {
+            return true;
+        }
+
+        if ('self' === $name || 'static' === $name) {
+            $name = $declaringClass;
+        } elseif ('parent' === $name) {
+            $name = get_parent_class($declaringClass) ?: $declaringClass;
+        }
+
+        return $value instanceof $name;
     }
 
     /**
@@ -2860,6 +2975,7 @@ final class DeepClone
         $notByRef = [];
         $unsetOnNull = [];
         $backedEnum = [];
+        $maybeEnum = [];
         foreach ($classReflector->getProperties() as $propertyReflector) {
             if ($propertyReflector->isStatic()) {
                 continue;
@@ -2904,17 +3020,27 @@ final class DeepClone
             // Property-type-only decision: hook presence and CALL_HOOKS don't influence it.
             if (($t ??= $propertyReflector->getType()) instanceof \ReflectionNamedType
                 && !$t->isBuiltin()
-                && enum_exists($enumName = $t->getName())
-                && (new \ReflectionEnum($enumName))->getBackingType()
+                && !\in_array($t->getName(), ['self', 'static', 'parent'], true)
             ) {
-                $backedEnum[$propertyReflector->name] = $enumName;
+                $enumName = $t->getName();
+
+                if (class_exists($enumName, false)) {
+                    // The class is loaded: tell right away whether it is a backed enum
+                    if (enum_exists($enumName) && (new \ReflectionEnum($enumName))->getBackingType()) {
+                        $backedEnum[$propertyReflector->name] = $enumName;
+                    }
+                } else {
+                    // The class is not loaded: resolving it would autoload it, so it is
+                    // resolved when the property is written, like the extension does
+                    $maybeEnum[$propertyReflector->name] = $enumName;
+                }
             }
         }
 
         // Four variants. When the class has no hooked/readonly/unsetOnNull/backedEnum
         // props, the hottest path skips the $notByRef table lookup entirely. Each
         // hasRefs branch is hoisted out of the loop so it's branch-predicted once.
-        if (!$unsetOnNull && !$backedEnum) {
+        if (!$unsetOnNull && !$backedEnum && !$maybeEnum) {
             if (!$notByRef) {
                 return \Closure::bind(static function ($properties, $object, $hasRefs): void {
                     if ($hasRefs) {
@@ -2955,7 +3081,7 @@ final class DeepClone
                 }
             }, null, $class);
         }
-        if (!$backedEnum) {
+        if (!$backedEnum && !$maybeEnum) {
             return \Closure::bind(static function ($properties, $object, $hasRefs) use ($notByRef, $unsetOnNull): void {
                 if ($hasRefs) {
                     foreach ($properties as $name => &$value) {
@@ -2990,7 +3116,7 @@ final class DeepClone
             }, null, $class);
         }
 
-        return \Closure::bind(static function ($properties, $object, $hasRefs) use ($notByRef, $unsetOnNull, $backedEnum): void {
+        return \Closure::bind(static function ($properties, $object, $hasRefs) use ($notByRef, $unsetOnNull, $backedEnum, $maybeEnum): void {
             if ($hasRefs) {
                 foreach ($properties as $name => &$value) {
                     if (null === $value && isset($unsetOnNull[$name])) {
@@ -2999,6 +3125,8 @@ final class DeepClone
                     }
                     if (isset($backedEnum[$name]) && (\is_int($value) || \is_string($value))) {
                         $value = $backedEnum[$name]::from($value);
+                    } elseif (isset($maybeEnum[$name]) && (\is_int($value) || \is_string($value)) && enum_exists($enumName = $maybeEnum[$name]) && (new \ReflectionEnum($enumName))->getBackingType()) {
+                        $value = $enumName::from($value);
                     }
                     if (!$noRef = $notByRef[$name] ?? false) {
                         $object->$name = $value;
@@ -3017,6 +3145,8 @@ final class DeepClone
                     }
                     if (isset($backedEnum[$name]) && (\is_int($value) || \is_string($value))) {
                         $value = $backedEnum[$name]::from($value);
+                    } elseif (isset($maybeEnum[$name]) && (\is_int($value) || \is_string($value)) && enum_exists($enumName = $maybeEnum[$name]) && (new \ReflectionEnum($enumName))->getBackingType()) {
+                        $value = $enumName::from($value);
                     }
                     if (!$noRef = $notByRef[$name] ?? false) {
                         $object->$name = $value;

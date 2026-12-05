@@ -4550,6 +4550,107 @@ class DeepCloneTest extends TestCase
         $this->assertSame(5, $r('hello'));
     }
 
+    public function testTheNamedClosureOptInMessagesTellWhatToDo()
+    {
+        $hint = '; alternatively, install the "deepclone" extension, which can reference callables declared in constant expressions';
+
+        try {
+            deepclone_to_array(\Closure::fromCallable('strlen'));
+            $this->fail('An exception was expected.');
+        } catch (\ValueError $e) {
+            $message = $e->getMessage();
+            $this->assertStringStartsWith('deepclone_to_array(): serializing a closure over the named callable "strlen" requires enabling the "allow_named_closures" option; do it only if you trust the input', $message);
+
+            // The polyfill hints at the extension, which can do more
+            if (TestListenerTrait::$enabledPolyfills) {
+                $this->assertStringEndsWith($hint, $message);
+            } else {
+                $this->assertStringNotContainsString('alternatively', $message);
+            }
+        }
+
+        // The first-class callable syntax needs PHP 8.1, and this file is parsed by older versions
+        $closure = \PHP_VERSION_ID >= 80100 ? eval('return trim(...);') : \Closure::fromCallable('trim');
+
+        $payload = deepclone_to_array($closure, null, true);
+
+        try {
+            deepclone_from_array($payload);
+            $this->fail('An exception was expected.');
+        } catch (\ValueError $e) {
+            $message = $e->getMessage();
+            $this->assertStringStartsWith('deepclone_from_array(): resolving a closure over a named callable requires enabling the "allow_named_closures" option; do it only if you trust the input', $message);
+
+            if (TestListenerTrait::$enabledPolyfills) {
+                $this->assertStringEndsWith($hint, $message);
+            } else {
+                $this->assertStringNotContainsString('alternatively', $message);
+            }
+        }
+    }
+
+    public function testFromArrayChecksTheTypeOfThePropertiesWithoutConvertingTheValues()
+    {
+        // Like unserialize(), deepclone_from_array() does not convert an object to
+        // a string: __toString() would run on an object that might not be
+        // hydrated yet.
+        $payload = [
+            'classes' => [DeepCloneBox::class, DeepCloneLabel::class],
+            'objectMeta' => [0, 1],
+            'prepared' => 0,
+            'properties' => ['stdClass' => ['label' => [0 => 1], 'text' => [1 => 'hydrated'], 'count' => [0 => '42']]],
+            'resolve' => ['stdClass' => ['label' => [0 => true]]],
+        ];
+
+        try {
+            deepclone_from_array($payload);
+            $this->fail('An exception was expected.');
+        } catch (\TypeError $e) {
+            $this->assertSame('Cannot assign '.DeepCloneLabel::class.' to property '.DeepCloneBox::class.'::$label of type string', $e->getMessage());
+        }
+
+        // Scalars are still converted
+        unset($payload['properties']['stdClass']['label'], $payload['resolve']);
+        $this->assertSame(42, deepclone_from_array($payload)->count);
+    }
+
+    public function testFromArrayReturnsTheOrdinaryValueOfAnUnmarkedReference()
+    {
+        $source = 3;
+
+        $this->assertSame(3, deepclone_from_array(['value' => &$source]));
+        $this->assertSame(3, deepclone_from_array(['classes' => '', 'objectMeta' => 0, 'prepared' => &$source]));
+
+        // The reference is dereferenced, the result is not bound to it
+        $result = deepclone_from_array(['value' => &$source]);
+        $source = 4;
+        $this->assertSame(3, $result);
+    }
+
+    public function testHydrateResolvesTheEnumOfAPropertyWhenItIsWritten()
+    {
+        $autoloaded = [];
+        $loader = static function (string $class) use (&$autoloaded): void {
+            $autoloaded[] = $class;
+
+            if (str_ends_with($class, 'DeepCloneStatus')) {
+                eval('namespace Symfony\Polyfill\Tests\DeepClone; enum DeepCloneStatus: string { case Active = "active"; }');
+            }
+        };
+
+        spl_autoload_register($loader);
+
+        try {
+            $user = deepclone_hydrate(DeepCloneUser::class, ['status' => 'active']);
+
+            $this->assertSame('active', $user->status->value);
+            // The types of the properties that are not written are not resolved
+            $this->assertNotContains('Symfony\Polyfill\Tests\DeepClone\DeepCloneMissing', $autoloaded);
+        } finally {
+            spl_autoload_unregister($loader);
+        }
+    }
+
     private function skipIfExtensionKeepsLazyObjectsUninitialized(): void
     {
         if (\extension_loaded('deepclone') && !TestListenerTrait::$enabledPolyfills && version_compare(phpversion('deepclone'), '0.8.4', '<')) {
