@@ -6,7 +6,6 @@
         "deepclone_named_closures_parent_methods.phpt": "PHP provides no way to create a closure over a static method of a parent class that keeps the class it is called on",
         "deepclone_rule_a_probe.phpt": "the polyfill does not round-trip the final internal classes that have a create_object handler",
         "deepclone_serializable_nested_contexts.phpt": "the polyfill cannot run the native serialization in a context of its own",
-        "deepclone_serialize_warning_names.phpt": "the polyfill cuts the names in the serialize() warnings at their first NUL byte, like serialize() does before PHP 8.6 (see symfony/polyfill#728)",
         "deepclone_sleep_like_serialize.phpt": "the polyfill raises the warnings of serialize() as E_USER_* notices, where the extension raises them as E_* ones",
         "deepclone_to_array_malformed_mangled_keys.phpt": "the polyfill does not skip the malformed mangled keys with the notices of unserialize()",
         "deepclone_to_array_pending_exception.phpt": "the polyfill does not stop at the exception that an error handler throws while it reads the state of an object",
@@ -31,8 +30,8 @@
         "deepclone_attribute_provenance.phpt": "the polyfill cannot reference the callables that the attributes declare in constant expressions",
         "deepclone_attribute_wrappers.phpt": "the polyfill cannot reference the callables that the attributes declare in constant expressions",
         "deepclone_attribute_wrappers_objects.phpt": "the polyfill cannot reference the callables that the attributes declare in constant expressions",
-        "deepclone_constexpr_closures.phpt": "the polyfill cannot reference the closures that are declared in constant expressions",
-        "deepclone_constexpr_closures_scan_once.phpt": "the polyfill evaluates the constant expressions of a class once per closure, not once per call",
+        "deepclone_constexpr_closures.phpt": "the polyfill refuses the closures that are declared on the same line in constant expressions, as they share one declaration site",
+        "deepclone_constexpr_closures_scan_once.phpt": "the polyfill evaluates the constant expressions of a class once per process, not once per call",
         "deepclone_from_array_lazy_constexpr.phpt": "the polyfill does not defer the re-evaluation of the closures of constant expressions, and the allow-list gate is not eager"
     }
 }

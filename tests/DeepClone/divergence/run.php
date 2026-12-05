@@ -12,7 +12,7 @@
  *   php divergence/run.php [options]
  *
  *   --ref=REF          the branch, the tag or the commit of the extension to test
- *                      (default: $DEEPCLONE_EXTENSION_REF, then main)
+ *                      (default: $DEEPCLONE_EXTENSION_REF, then the release below)
  *   --tests=DIR        the test suite to run, instead of the one of the extension
  *   --autoload=FILE    the autoloader of the polyfill (default: vendor/autoload.php)
  *   --known=FILE       the known divergences (default: divergence/known-divergences.json)
@@ -28,7 +28,9 @@
 $options = getopt('', ['ref:', 'tests:', 'known:', 'run-tests:', 'autoload:', 'jobs:', 'collect', 'show-diff', 'keep']);
 
 $knownFile = $options['known'] ?? __DIR__.'/known-divergences.json';
-$ref = $options['ref'] ?? (getenv('DEEPCLONE_EXTENSION_REF') ?: 'main');
+// The latest release of the extension, so that a change in its main branch cannot turn an unrelated pull request red.
+// Bump it with each release of the extension, and update the known divergences with it.
+$ref = $options['ref'] ?? (getenv('DEEPCLONE_EXTENSION_REF') ?: 'v0.8.14');
 $runTests = $options['run-tests'] ?? (getenv('RUN_TESTS_PHPT') ?: null);
 $autoload = $options['autoload'] ?? (getenv('DEEPCLONE_POLYFILL_AUTOLOAD') ?: dirname(__DIR__, 3).'/vendor/autoload.php');
 $jobs = (int) ($options['jobs'] ?? 4);

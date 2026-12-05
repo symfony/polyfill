@@ -29,6 +29,11 @@ composer install
 php tests/DeepClone/divergence/run.php --show-diff
 ```
 
+The harness runs the test suite of the latest release of the extension. Bump
+`$ref` in `run.php` with each release of the extension, and update the known
+divergences with it, so that a change in the main branch of the extension cannot
+turn an unrelated pull request red. Pass `--ref=main` to try the next one.
+
 The harness downloads the `run-tests.php` of the running version of PHP from the
 matching branch of php-src. Pass `--run-tests=FILE` to use another one.
 
@@ -43,9 +48,10 @@ Most of them cannot be fixed in PHP:
 - the polyfill does not create the lazy ghosts that hold the closures of the
   graph, and does not defer their `__wakeup()` and `__unserialize()`: the
   extension does it in C;
-- it cannot reference the closures and the callables that are declared in
-  constant expressions, nor the ones that the attributes declare: PHP provides
-  no reflection hook for them;
+- it cannot reference the callables that the attributes declare: PHP provides
+  no reflection hook for them. It references the closures that are declared in
+  constant expressions, except the ones that share a line, and it evaluates the
+  constant expressions of a class once per process;
 - it cannot create a closure over a static method of a parent class that keeps
   the class it is called on: PHP provides no way to create such a closure;
 - it raises the warnings of `serialize()` as `E_USER_*` notices, where the
