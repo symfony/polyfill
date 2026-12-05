@@ -4614,6 +4614,17 @@ class DeepCloneTest extends TestCase
         $this->assertSame(42, deepclone_from_array($payload)->count);
     }
 
+    public function testFromArrayAcceptsATraversableInAnIterableProperty()
+    {
+        $box = new DeepCloneIterableBox();
+        $box->items = new \ArrayIterator([1]);
+
+        $clone = deepclone_from_array(deepclone_to_array($box));
+
+        $this->assertInstanceOf(\ArrayIterator::class, $clone->items);
+        $this->assertSame([1], $clone->items->getArrayCopy());
+    }
+
     public function testFromArrayReturnsTheOrdinaryValueOfAnUnmarkedReference()
     {
         $source = 3;

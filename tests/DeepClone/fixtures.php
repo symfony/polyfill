@@ -17,6 +17,11 @@ class DeepCloneBox
     public int $count = 0;
 }
 
+class DeepCloneIterableBox
+{
+    public iterable $items = [];
+}
+
 class DeepCloneLabel
 {
     public $text = 'default';

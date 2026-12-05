@@ -68,8 +68,6 @@ final class DeepClone
     private static array $simpleHydrators = [];
     private static array $shapes = [];
     private static array $typedPropertyKeys = [];
-    private static array $typedProperties = [];
-    private static ?\Closure $propertyTypeChecker = null;
     private static array $propertyScopes = []; // [class][key] = [declaring class, real name]; key is bare name, "\0*\0name", or "\0class\0name"
     private static array $classInfo = [];
     private static array $constExprIndex = [];
@@ -2536,17 +2534,18 @@ final class DeepClone
 
     private static function getHydrator($class)
     {
-        // The check runs in the scope of the polyfill, whatever the scope the properties are written in
-        $checker = self::$propertyTypeChecker ??= \Closure::bind(static function (mixed $object, string $name, mixed $value, ?string $scope): void {
-            self::verifyPropertyType($object, $name, $value, $scope);
-        }, null, self::class);
-
+        // Objects are written in strict mode, so that PHP checks them against the type of the property without converting them
         // $objects by reference, which spares copying it to fetch its objects for writing
-        $baseHydrator = self::$hydrators['stdClass'] ??= static function ($properties, &$objects) use ($checker) {
+        $baseHydrator = self::$hydrators['stdClass'] ??= static function ($properties, &$objects) {
+            $writeObject = StrictWriter::create(null);
+
             foreach ($properties as $name => $values) {
                 foreach ($values as $i => $v) {
-                    $checker($objects[$i] ?? null, $name, $v, null);
-                    $objects[$i]->$name = $v;
+                    if (\is_object($v)) {
+                        $writeObject($objects[$i], $name, $v);
+                    } else {
+                        $objects[$i]->$name = $v;
+                    }
                 }
             }
         };
@@ -2563,11 +2562,15 @@ final class DeepClone
         $classReflector = self::$reflectors[$class] ?? new \ReflectionClass($class);
 
         if (!$classReflector->isInternal()) {
-            $scopeHydrator = static function ($properties, &$objects) use ($class, $checker) {
+            $writeObject = StrictWriter::create($class);
+            $scopeHydrator = static function ($properties, &$objects) use ($writeObject) {
                 foreach ($properties as $name => $values) {
                     foreach ($values as $i => $v) {
-                        $checker($objects[$i] ?? null, $name, $v, $class);
-                        $objects[$i]->$name = $v;
+                        if (\is_object($v)) {
+                            $writeObject($objects[$i], $name, $v);
+                        } else {
+                            $objects[$i]->$name = $v;
+                        }
                     }
                 }
             };
@@ -2706,103 +2709,6 @@ final class DeepClone
                 break;
             }
         }
-    }
-
-    /**
-     * Checks that an object fits the type of a property, without converting it, like unserialize() does.
-     *
-     * Converting an object to a string would call __toString() on an object that might not be hydrated yet.
-     */
-    private static function verifyPropertyType(mixed $object, string $name, mixed $value, ?string $scope): void
-    {
-        if (!\is_object($object) || !\is_object($value)) {
-            return;
-        }
-
-        $types = self::getTypedProperties(null === $scope ? $object::class : $scope);
-
-        if (!isset($types[$name])) {
-            return;
-        }
-
-        [$type, $declaringClass, $isPublic] = $types[$name];
-
-        if (null === $scope && !$isPublic) {
-            // The payload cannot target a non-public property under the "stdClass" scope
-            return;
-        }
-
-        if (self::acceptsObject($type, $value, $declaringClass)) {
-            return;
-        }
-
-        throw new \TypeError(\sprintf('Cannot assign %s to property %s::$%s of type %s', $value::class, $declaringClass, $name, $type));
-    }
-
-    /**
-     * Lists the typed properties of a class, with the class that declares them.
-     *
-     * @return array<string, array{0: \ReflectionType, 1: string, 2: bool}>
-     */
-    private static function getTypedProperties(string $class): array
-    {
-        if (isset(self::$typedProperties[$class])) {
-            return self::$typedProperties[$class];
-        }
-
-        $types = [];
-
-        for ($r = new \ReflectionClass($class); $r; $r = $r->getParentClass()) {
-            foreach ($r->getProperties() as $p) {
-                if ($p->isStatic() || $p->class !== $r->name || null === $type = $p->getType()) {
-                    continue;
-                }
-
-                $types[$p->name] ??= [$type, $r->name, $p->isPublic()];
-            }
-        }
-
-        return self::$typedProperties[$class] = $types;
-    }
-
-    /**
-     * Tells whether an object fits a type, without being converted to it.
-     */
-    private static function acceptsObject(\ReflectionType $type, object $value, string $declaringClass): bool
-    {
-        if ($type instanceof \ReflectionUnionType) {
-            foreach ($type->getTypes() as $t) {
-                if (self::acceptsObject($t, $value, $declaringClass)) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        if ($type instanceof \ReflectionIntersectionType) {
-            foreach ($type->getTypes() as $t) {
-                if (!self::acceptsObject($t, $value, $declaringClass)) {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        $name = $type->getName();
-
-        if ('mixed' === $name || 'object' === $name) {
-            return true;
-        }
-
-        if ('self' === $name || 'static' === $name) {
-            $name = $declaringClass;
-        } elseif ('parent' === $name) {
-            $name = get_parent_class($declaringClass) ?: $declaringClass;
-        }
-
-        return $value instanceof $name;
     }
 
     /**
