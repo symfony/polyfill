@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-05T09:26:17Z
+
+Thanks @shaurya703, I pushed a rebase with the new cases moved into the existing providers. I also aligned the message for an empty pad string with PHP 8.4+: `must not be empty`.
