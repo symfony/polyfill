@@ -2638,22 +2638,39 @@ final class DeepClone
      */
     private static function getRefHydrator(string $class, bool $silenced): \Closure
     {
+        // Objects are written in strict mode, like in getHydrator()
+        $scope = 'stdClass' === $class ? null : $class;
+        $writeObject = StrictWriter::create($scope);
+        $bindObject = StrictWriter::createReference($scope);
+
         if ($silenced) {
             $silence = static fn () => true;
-            $hydrator = static function ($properties, $objects, $refSlots, &$refs) use ($silence) {
+            $hydrator = static function ($properties, $objects, $refSlots, &$refs) use ($silence, $writeObject, $bindObject) {
                 foreach ($properties as $name => $values) {
                     $slots = $refSlots[$name] ?? [];
                     foreach ($values as $i => $v) {
                         if (!isset($slots[$i])) {
-                            $objects[$i]->$name = $v;
+                            if (\is_object($v)) {
+                                $writeObject($objects[$i], $name, $v);
+                            } else {
+                                $objects[$i]->$name = $v;
+                            }
                         } elseif (0 < $rid = $slots[$i]) {
-                            $objects[$i]->$name = &$refs[$rid];
+                            if (\is_object($refs[$rid])) {
+                                $bindObject($objects[$i], $name, $refs[$rid]);
+                            } else {
+                                $objects[$i]->$name = &$refs[$rid];
+                            }
                         } else {
                             // The origin raised the deprecation of dynamic properties already. Like the extension, don't
                             // raise it again: @ would still report it to error handlers
                             set_error_handler($silence, \E_DEPRECATED);
                             try {
-                                $objects[$i]->$name = &$refs[-$rid];
+                                if (\is_object($refs[-$rid])) {
+                                    $bindObject($objects[$i], $name, $refs[-$rid]);
+                                } else {
+                                    $objects[$i]->$name = &$refs[-$rid];
+                                }
                             } finally {
                                 restore_error_handler();
                             }
@@ -2662,12 +2679,18 @@ final class DeepClone
                 }
             };
         } else {
-            $hydrator = static function ($properties, $objects, $refSlots, &$refs) {
+            $hydrator = static function ($properties, $objects, $refSlots, &$refs) use ($writeObject, $bindObject) {
                 foreach ($properties as $name => $values) {
                     $slots = $refSlots[$name] ?? [];
                     foreach ($values as $i => $v) {
                         if (isset($slots[$i])) {
-                            $objects[$i]->$name = &$refs[$slots[$i]];
+                            if (\is_object($refs[$slots[$i]])) {
+                                $bindObject($objects[$i], $name, $refs[$slots[$i]]);
+                            } else {
+                                $objects[$i]->$name = &$refs[$slots[$i]];
+                            }
+                        } elseif (\is_object($v)) {
+                            $writeObject($objects[$i], $name, $v);
                         } else {
                             $objects[$i]->$name = $v;
                         }

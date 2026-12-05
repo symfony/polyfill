@@ -4614,6 +4614,27 @@ class DeepCloneTest extends TestCase
         $this->assertSame(42, deepclone_from_array($payload)->count);
     }
 
+    public function testFromArrayChecksTheTypeOfThePropertiesThatHoldReferences()
+    {
+        // A reference in the payload does not skip the check, the object is not converted either
+        $payload = [
+            'classes' => [DeepCloneBox::class, DeepCloneLabel::class],
+            'objectMeta' => [0, 1],
+            'prepared' => 0,
+            'properties' => ['stdClass' => ['label' => [0 => -1], 'text' => [1 => 'hydrated']]],
+            'resolve' => ['stdClass' => ['label' => [0 => false]]],
+            'refs' => [1 => 1],
+            'refMasks' => [1 => true],
+        ];
+
+        try {
+            deepclone_from_array($payload);
+            $this->fail('An exception was expected.');
+        } catch (\TypeError $e) {
+            $this->assertSame('Cannot assign '.DeepCloneLabel::class.' to property '.DeepCloneBox::class.'::$label of type string', $e->getMessage());
+        }
+    }
+
     public function testFromArrayAcceptsATraversableInAnIterableProperty()
     {
         $box = new DeepCloneIterableBox();

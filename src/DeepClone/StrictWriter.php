@@ -31,4 +31,16 @@ final class StrictWriter
 
         return null === $scope ? $write : \Closure::bind($write, null, $scope);
     }
+
+    /**
+     * Same as create(), but binds the property to a reference instead of copying the value.
+     */
+    public static function createReference(?string $scope): \Closure
+    {
+        $bind = static function ($object, $name, &$value): void {
+            $object->$name = &$value;
+        };
+
+        return null === $scope ? $bind : \Closure::bind($bind, null, $scope);
+    }
 }

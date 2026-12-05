@@ -102,10 +102,17 @@ $env = array_filter(getenv(), 'is_string');
 $env['DEEPCLONE_POLYFILL_AUTOLOAD'] = $autoload;
 $env['TEST_PHP_EXECUTABLE'] = PHP_BINARY;
 
-$output = run([PHP_BINARY, $runTests, '-q', '-j'.$jobs, '-d', 'auto_prepend_file='.(__DIR__.'/bootstrap.php')], $env, $testsDir, $showDiff);
+[$status, $output] = run([PHP_BINARY, $runTests, '-q', '-j'.$jobs, '-d', 'auto_prepend_file='.(__DIR__.'/bootstrap.php')], $env, $testsDir, $showDiff);
 
 if ($showDiff) {
     echo $output;
+}
+
+// The harness exits with a failure status when tests fail, so the status is only meaningful without a summary: a fatal
+// error, an empty or a missing suite must not pass as a run without failures
+if (!hasCompleteSummary($output)) {
+    fwrite(STDERR, sprintf("The harness did not complete a run of the test suite (exit status %d).\n", $status));
+    exit(1);
 }
 
 [$failed, $skipped] = parseSummary($output);
@@ -221,7 +228,7 @@ function fetchExtension(string $ref, string $dir): bool
     ];
 
     foreach ($commands as $command) {
-        if (0 !== run($command, [], null, false, true)) {
+        if (0 !== run($command)[0]) {
             return false;
         }
     }
@@ -282,7 +289,7 @@ function downloadRunTests(string $tmpDir, string $version): string
 /**
  * Runs a command and returns its output.
  */
-function run(array $command, array $env, ?string $target = null, bool $showDiff = false, bool $quiet = false): int|string
+function run(array $command, array $env = [], ?string $target = null, bool $showDiff = false): array
 {
     if ($showDiff) {
         $command[] = '--show-diff';
@@ -304,11 +311,15 @@ function run(array $command, array $env, ?string $target = null, bool $showDiff 
     fclose($pipes[2]);
     $status = proc_close($process);
 
-    if ($quiet) {
-        return $status;
-    }
+    return [$status, $output];
+}
 
-    return $output;
+/**
+ * Tells whether run-tests.php ran at least one test and printed its summary.
+ */
+function hasCompleteSummary(string $output): bool
+{
+    return 1 === preg_match('/^Number of tests\s*:\s*([1-9]\d*)/m', $output);
 }
 
 /**
@@ -319,7 +330,12 @@ function retry(array $tests, string $runTests, array $env, string $testsDir): ar
     $flaky = [];
 
     foreach ($tests as $test) {
-        $output = run([PHP_BINARY, $runTests, '-q', '-d', 'auto_prepend_file='.(__DIR__.'/bootstrap.php')], $env, $testsDir.'/'.$test);
+        [, $output] = run([PHP_BINARY, $runTests, '-q', '-d', 'auto_prepend_file='.(__DIR__.'/bootstrap.php')], $env, $testsDir.'/'.$test);
+
+        // A run that did not complete, eg an aborted one, does not prove that the test is flaky
+        if (!hasCompleteSummary($output)) {
+            continue;
+        }
 
         [$failed] = parseSummary($output);
 
