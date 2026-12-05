@@ -36,18 +36,20 @@ class Php82
         }
 
         /* Check for } that aren't doubled up or at the end of the string */
-        $length = \strlen($str) - 1;
-        for ($i = 0; $i < $length; ++$i) {
+        $length = \strlen($str);
+        for ($i = 1; $i < $length; ++$i) {
             if ('}' !== $str[$i]) {
                 continue;
             }
 
-            if ('}' !== $str[++$i]) {
-                return false;
+            if ('}' !== ($str[++$i] ?? '')) {
+                /* Only quoted if at the end */
+                return $i === $length;
             }
         }
 
-        return true;
+        /* No closing brace */
+        return false;
     }
 
     /**

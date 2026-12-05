@@ -51,6 +51,20 @@ class Php82Test extends TestCase
     }
 
     /**
+     * @dataProvider provideConnectionStringValuesWithoutClosingBrace
+     *
+     * @requires extension odbc
+     */
+    public function testConnectionStringIsQuotedWithoutClosingBrace(string $value)
+    {
+        if ((\PHP_VERSION_ID < 80428 || (80500 <= \PHP_VERSION_ID && \PHP_VERSION_ID < 80513)) && !TestListenerTrait::$enabledPolyfills) {
+            $this->markTestSkipped('Native odbc_connection_string_is_quoted() accepts values without a closing brace before PHP 8.4.28 and 8.5.13.');
+        }
+
+        self::assertFalse(odbc_connection_string_is_quoted($value));
+    }
+
+    /**
      * @dataProvider provideConnectionStringValuesFromUpstream
      * @dataProvider provideMoreConnectionStringValues
      *
@@ -114,6 +128,20 @@ class Php82Test extends TestCase
         yield 'double curly at the end' => ['foo}}', false, true, '{foo}}}}}'];
         yield 'unescaped curly before the last character' => ['{foo}x', false, true, '{{foo}}x}'];
         yield 'unescaped curly before a trailing semicolon' => ['{a};', false, true, '{{a}};}'];
+        yield 'escaped curly before the closing one' => ['{foo}}}', true, true, '{{foo}}}}}}}'];
+        yield 'empty quoted value' => ['{}', true, true, '{{}}}'];
+    }
+
+    /**
+     * @see https://github.com/php/php-src/blob/PHP-8.4/ext/odbc/tests/gh24736.phpt
+     *
+     * @return \Generator<string, array{string}>
+     */
+    public static function provideConnectionStringValuesWithoutClosingBrace(): \Generator
+    {
+        yield 'opening curly only' => ['{'];
+        yield 'no closing curly' => ['{;Trusted_Connection=yes;UID=x'];
+        yield 'escaped curly at the end' => ['{foo}}'];
     }
 
     public function testIniParseQuantity()
