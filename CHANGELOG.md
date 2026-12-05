@@ -1,3 +1,15 @@
+# 1.44.1
+
+  * Make `grapheme_extract()` linear in what it extracts, and match intl on ill-formed UTF-8 and on offsets inside a character
+  * Fix `grapheme_strrev()` with the intl extension on PHP 7.2
+  * Fix `MessageFormatter` formatting the integers beyond 32 bits as 0 on 32-bit platforms
+  * Fail on integer overflows in `NumberFormatter::parse()` like the intl extension
+  * Return the string unchanged from `mb_str_pad()` when no padding is needed
+  * Fix deepcloning closures over methods of a parent class, and reject the ones over abstract methods
+  * Align `deepclone_hydrate()` with the extension on readonly properties and lazy objects
+  * Don't call destructors on objects that `deepclone_*()` never constructed
+  * Keep the full name in the `__sleep()` warnings of `deepclone_to_array()` on PHP 8.6, like `serialize()`
+
 # 1.44.0
 
   * Add the `IntlBreakIterator` polyfill, for word, character and code point boundaries
