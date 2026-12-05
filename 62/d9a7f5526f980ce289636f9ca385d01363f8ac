@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-05T12:07:32Z
+
+Thanks for the PR, I pushed a few changes squashed into your commit. On PCRE < 10.44, a long ZWJ sequence exhausts the JIT stack and the `$next` loop got stuck on `''`. `grapheme_extract()` now returns false in that case. I also made the memory test pass when run alone, added a test for the ZWJ guard, and removed the `iconv_strlen()` call. The description is updated too.
