@@ -417,6 +417,7 @@ final class DeepClone
 
         return self::reconstruct(
             $data['prepared'],
+            null !== \ReflectionReference::fromArrayElement($data, 'prepared'),
             $meta,
             $classes,
             $numObjects,
@@ -1017,7 +1018,7 @@ final class DeepClone
         }
     }
 
-    private static function reconstruct($prepared, array $objectMeta, array $classes, int $numObjects, $properties, $resolve, $states, $refs, $preparedMask, $refMasks, ?array $allowedClasses, array $expectedStates)
+    private static function reconstruct($prepared, bool $preparedIsReference, array $objectMeta, array $classes, int $numObjects, $properties, $resolve, $states, $refs, $preparedMask, $refMasks, ?array $allowedClasses, array $expectedStates)
     {
         $objects = [];
         $placeholders = []; // [id] = class, for the objects that only __unserialize() can create
@@ -1355,7 +1356,7 @@ final class DeepClone
             throw new \ValueError('deepclone_from_array(): Argument #1 ($data) "objectMeta" entry '.$id.' flags object for state replay but no matching "states" entry was found');
         }
 
-        if (\is_int($prepared)) {
+        if (\is_int($prepared) && !$preparedIsReference) {
             if ($prepared >= 0) {
                 if ($prepared >= $numObjects) {
                     throw new \ValueError('deepclone_from_array(): Argument #1 ($data) "prepared" references unknown object id '.$prepared);
@@ -2533,11 +2534,18 @@ final class DeepClone
 
     private static function getHydrator($class)
     {
+        // Objects are written in strict mode, so that PHP checks them against the type of the property without converting them
         // $objects by reference, which spares copying it to fetch its objects for writing
         $baseHydrator = self::$hydrators['stdClass'] ??= static function ($properties, &$objects) {
+            $writeObject = StrictWriter::create(null);
+
             foreach ($properties as $name => $values) {
                 foreach ($values as $i => $v) {
-                    $objects[$i]->$name = $v;
+                    if (\is_object($v)) {
+                        $writeObject($objects[$i], $name, $v);
+                    } else {
+                        $objects[$i]->$name = $v;
+                    }
                 }
             }
         };
@@ -2554,7 +2562,20 @@ final class DeepClone
         $classReflector = self::$reflectors[$class] ?? new \ReflectionClass($class);
 
         if (!$classReflector->isInternal()) {
-            return $baseHydrator->bindTo(null, $class);
+            $writeObject = StrictWriter::create($class);
+            $scopeHydrator = static function ($properties, &$objects) use ($writeObject) {
+                foreach ($properties as $name => $values) {
+                    foreach ($values as $i => $v) {
+                        if (\is_object($v)) {
+                            $writeObject($objects[$i], $name, $v);
+                        } else {
+                            $objects[$i]->$name = $v;
+                        }
+                    }
+                }
+            };
+
+            return $scopeHydrator->bindTo(null, $class);
         }
 
         if ($classReflector->name !== $class) {
@@ -2617,22 +2638,39 @@ final class DeepClone
      */
     private static function getRefHydrator(string $class, bool $silenced): \Closure
     {
+        // Objects are written in strict mode, like in getHydrator()
+        $scope = 'stdClass' === $class ? null : $class;
+        $writeObject = StrictWriter::create($scope);
+        $bindObject = StrictWriter::createReference($scope);
+
         if ($silenced) {
             $silence = static fn () => true;
-            $hydrator = static function ($properties, $objects, $refSlots, &$refs) use ($silence) {
+            $hydrator = static function ($properties, $objects, $refSlots, &$refs) use ($silence, $writeObject, $bindObject) {
                 foreach ($properties as $name => $values) {
                     $slots = $refSlots[$name] ?? [];
                     foreach ($values as $i => $v) {
                         if (!isset($slots[$i])) {
-                            $objects[$i]->$name = $v;
+                            if (\is_object($v)) {
+                                $writeObject($objects[$i], $name, $v);
+                            } else {
+                                $objects[$i]->$name = $v;
+                            }
                         } elseif (0 < $rid = $slots[$i]) {
-                            $objects[$i]->$name = &$refs[$rid];
+                            if (\is_object($refs[$rid])) {
+                                $bindObject($objects[$i], $name, $refs[$rid]);
+                            } else {
+                                $objects[$i]->$name = &$refs[$rid];
+                            }
                         } else {
                             // The origin raised the deprecation of dynamic properties already. Like the extension, don't
                             // raise it again: @ would still report it to error handlers
                             set_error_handler($silence, \E_DEPRECATED);
                             try {
-                                $objects[$i]->$name = &$refs[-$rid];
+                                if (\is_object($refs[-$rid])) {
+                                    $bindObject($objects[$i], $name, $refs[-$rid]);
+                                } else {
+                                    $objects[$i]->$name = &$refs[-$rid];
+                                }
                             } finally {
                                 restore_error_handler();
                             }
@@ -2641,12 +2679,18 @@ final class DeepClone
                 }
             };
         } else {
-            $hydrator = static function ($properties, $objects, $refSlots, &$refs) {
+            $hydrator = static function ($properties, $objects, $refSlots, &$refs) use ($writeObject, $bindObject) {
                 foreach ($properties as $name => $values) {
                     $slots = $refSlots[$name] ?? [];
                     foreach ($values as $i => $v) {
                         if (isset($slots[$i])) {
-                            $objects[$i]->$name = &$refs[$slots[$i]];
+                            if (\is_object($refs[$slots[$i]])) {
+                                $bindObject($objects[$i], $name, $refs[$slots[$i]]);
+                            } else {
+                                $objects[$i]->$name = &$refs[$slots[$i]];
+                            }
+                        } elseif (\is_object($v)) {
+                            $writeObject($objects[$i], $name, $v);
                         } else {
                             $objects[$i]->$name = $v;
                         }
@@ -2860,6 +2904,7 @@ final class DeepClone
         $notByRef = [];
         $unsetOnNull = [];
         $backedEnum = [];
+        $maybeEnum = [];
         foreach ($classReflector->getProperties() as $propertyReflector) {
             if ($propertyReflector->isStatic()) {
                 continue;
@@ -2904,17 +2949,27 @@ final class DeepClone
             // Property-type-only decision: hook presence and CALL_HOOKS don't influence it.
             if (($t ??= $propertyReflector->getType()) instanceof \ReflectionNamedType
                 && !$t->isBuiltin()
-                && enum_exists($enumName = $t->getName())
-                && (new \ReflectionEnum($enumName))->getBackingType()
+                && !\in_array($t->getName(), ['self', 'static', 'parent'], true)
             ) {
-                $backedEnum[$propertyReflector->name] = $enumName;
+                $enumName = $t->getName();
+
+                if (class_exists($enumName, false)) {
+                    // The class is loaded: tell right away whether it is a backed enum
+                    if (enum_exists($enumName) && (new \ReflectionEnum($enumName))->getBackingType()) {
+                        $backedEnum[$propertyReflector->name] = $enumName;
+                    }
+                } else {
+                    // The class is not loaded: resolving it would autoload it, so it is
+                    // resolved when the property is written, like the extension does
+                    $maybeEnum[$propertyReflector->name] = $enumName;
+                }
             }
         }
 
         // Four variants. When the class has no hooked/readonly/unsetOnNull/backedEnum
         // props, the hottest path skips the $notByRef table lookup entirely. Each
         // hasRefs branch is hoisted out of the loop so it's branch-predicted once.
-        if (!$unsetOnNull && !$backedEnum) {
+        if (!$unsetOnNull && !$backedEnum && !$maybeEnum) {
             if (!$notByRef) {
                 return \Closure::bind(static function ($properties, $object, $hasRefs): void {
                     if ($hasRefs) {
@@ -2955,7 +3010,7 @@ final class DeepClone
                 }
             }, null, $class);
         }
-        if (!$backedEnum) {
+        if (!$backedEnum && !$maybeEnum) {
             return \Closure::bind(static function ($properties, $object, $hasRefs) use ($notByRef, $unsetOnNull): void {
                 if ($hasRefs) {
                     foreach ($properties as $name => &$value) {
@@ -2990,7 +3045,7 @@ final class DeepClone
             }, null, $class);
         }
 
-        return \Closure::bind(static function ($properties, $object, $hasRefs) use ($notByRef, $unsetOnNull, $backedEnum): void {
+        return \Closure::bind(static function ($properties, $object, $hasRefs) use ($notByRef, $unsetOnNull, $backedEnum, $maybeEnum): void {
             if ($hasRefs) {
                 foreach ($properties as $name => &$value) {
                     if (null === $value && isset($unsetOnNull[$name])) {
@@ -2999,6 +3054,8 @@ final class DeepClone
                     }
                     if (isset($backedEnum[$name]) && (\is_int($value) || \is_string($value))) {
                         $value = $backedEnum[$name]::from($value);
+                    } elseif (isset($maybeEnum[$name]) && (\is_int($value) || \is_string($value)) && enum_exists($enumName = $maybeEnum[$name]) && (new \ReflectionEnum($enumName))->getBackingType()) {
+                        $value = $enumName::from($value);
                     }
                     if (!$noRef = $notByRef[$name] ?? false) {
                         $object->$name = $value;
@@ -3017,6 +3074,8 @@ final class DeepClone
                     }
                     if (isset($backedEnum[$name]) && (\is_int($value) || \is_string($value))) {
                         $value = $backedEnum[$name]::from($value);
+                    } elseif (isset($maybeEnum[$name]) && (\is_int($value) || \is_string($value)) && enum_exists($enumName = $maybeEnum[$name]) && (new \ReflectionEnum($enumName))->getBackingType()) {
+                        $value = $enumName::from($value);
                     }
                     if (!$noRef = $notByRef[$name] ?? false) {
                         $object->$name = $value;

@@ -1,0 +1,37 @@
+{
+    "default": {
+        "deepclone_from_array.phpt": "the polyfill adds a hint about the extension to the message of the named-closure opt-in",
+        "deepclone_hydrate_dynamic_reference_deprecation.phpt": "the polyfill reports the deprecation from its own file, and it does not keep the reference on the dynamic property",
+        "deepclone_named_closure_optin.phpt": "the polyfill adds a hint about the extension to the message of the named-closure opt-in",
+        "deepclone_named_closures_parent_methods.phpt": "PHP provides no way to create a closure over a static method of a parent class that keeps the class it is called on",
+        "deepclone_rule_a_probe.phpt": "the polyfill does not round-trip the final internal classes that have a create_object handler",
+        "deepclone_serializable_nested_contexts.phpt": "the polyfill cannot run the native serialization in a context of its own",
+        "deepclone_sleep_like_serialize.phpt": "the polyfill raises the warnings of serialize() as E_USER_* notices, where the extension raises them as E_* ones",
+        "deepclone_to_array_malformed_mangled_keys.phpt": "the polyfill does not skip the malformed mangled keys with the notices of unserialize()",
+        "deepclone_to_array_pending_exception.phpt": "the polyfill does not stop at the exception that an error handler throws while it reads the state of an object",
+        "deepclone_to_array_static_state.phpt": "the polyfill copies the state that __serialize() returns instead of sharing it with the payload"
+    },
+    ">=8.4": {
+        "deepclone_from_array_deep_nesting.phpt": "the polyfill does not stop at the stack limit like the extension does",
+        "deepclone_from_array_early_states.phpt": "the polyfill does not replay the states of the final internal classes before the user code runs",
+        "deepclone_from_array_lazy.phpt": "the polyfill does not create lazy ghosts",
+        "deepclone_from_array_lazy_errors.phpt": "the polyfill does not defer the resolution errors of the lazy ghosts",
+        "deepclone_from_array_lazy_gc.phpt": "the polyfill does not create lazy ghosts, the graphs that hold them are not collectable",
+        "deepclone_from_array_lazy_gc_refs.phpt": "the polyfill does not create lazy ghosts, the graphs that hold them in references are not collectable",
+        "deepclone_from_array_lazy_markers.phpt": "the polyfill throws the errors of the deferred slots eagerly, and it does not collect them",
+        "deepclone_from_array_lazy_payload_references.phpt": "the polyfill does not copy the values that a payload holds by reference for the lazy ghosts",
+        "deepclone_from_array_lazy_reexport.phpt": "the polyfill does not export the state of the untouched lazy ghosts",
+        "deepclone_from_array_lazy_refs.phpt": "the polyfill does not create lazy ghosts, it does not keep their shared references",
+        "deepclone_from_array_lazy_states.phpt": "the polyfill does not create lazy ghosts, it does not defer their __wakeup() and __unserialize()",
+        "deepclone_hydrate_probe_reentrancy.phpt": "the polyfill does not isolate the instantiability probe",
+        "deepclone_to_array_stack_limit.phpt": "the polyfill exhausts the memory instead of throwing once when it reaches the stack limit"
+    },
+    ">=8.5": {
+        "deepclone_attribute_provenance.phpt": "the polyfill cannot reference the callables that the attributes declare in constant expressions",
+        "deepclone_attribute_wrappers.phpt": "the polyfill cannot reference the callables that the attributes declare in constant expressions",
+        "deepclone_attribute_wrappers_objects.phpt": "the polyfill cannot reference the callables that the attributes declare in constant expressions",
+        "deepclone_constexpr_closures.phpt": "the polyfill refuses the closures that are declared on the same line in constant expressions, as they share one declaration site",
+        "deepclone_constexpr_closures_scan_once.phpt": "the polyfill evaluates the constant expressions of a class once per process, not once per call",
+        "deepclone_from_array_lazy_constexpr.phpt": "the polyfill does not defer the re-evaluation of the closures of constant expressions, and the allow-list gate is not eager"
+    }
+}
