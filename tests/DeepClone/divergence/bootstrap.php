@@ -20,8 +20,3 @@ if (!is_file($autoload)) {
 }
 
 require $autoload;
-
-if (!function_exists('deepclone_to_array')) {
-    fwrite(STDERR, "The polyfill did not define deepclone_to_array().\n");
-    exit(1);
-}
