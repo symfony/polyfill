@@ -310,13 +310,9 @@ abstract class NumberFormatter
         }
         $fractionDigits = Currencies::getFractionDigits($currency);
 
-        $amount = $this->roundCurrency($amount, $currency);
-
-        $negative = false;
-        if (0 > $amount) {
-            $negative = true;
-            $amount *= -1;
-        }
+        // like ext/intl, keep the sign of a negative amount that rounds to 0
+        $negative = self::isNegative($amount);
+        $amount = abs($this->roundCurrency($amount, $currency));
 
         $amount = $this->formatNumber($amount, $fractionDigits);
 
@@ -364,13 +360,25 @@ abstract class NumberFormatter
 
         $fractionDigits = $this->getAttribute(self::FRACTION_DIGITS);
 
-        $num = $this->round($num, $fractionDigits);
-        $num = $this->formatNumber($num, $fractionDigits);
+        // like ext/intl, keep the sign of a negative number that rounds to 0
+        $negative = self::isNegative($num);
+        $num = abs($this->round($num, $fractionDigits));
+        $num = ($negative ? '-' : '').$this->formatNumber($num, $fractionDigits);
 
         // behave like the intl extension
         $this->resetError();
 
         return $num;
+    }
+
+    /**
+     * Whether the number is below 0, or is -0.0.
+     *
+     * @param int|float $num
+     */
+    private static function isNegative($num): bool
+    {
+        return 0 > $num || (0 == $num && \is_float($num) && '-' === ((string) $num)[0]);
     }
 
     /**
