@@ -721,13 +721,18 @@ abstract class NumberFormatter
     {
         $precision = $this->getUninitializedPrecision($value, $precision);
 
+        if (self::DECIMAL === $this->style && !$this->isInitializedAttribute(self::FRACTION_DIGITS)) {
+            // and doesn't show the trailing zeros of the fraction
+            $precision = \strlen(rtrim(substr(\sprintf('%.3F', $value), -3), '0'));
+        }
+
         return number_format($value, $precision, '.', $this->getAttribute(self::GROUPING_USED) ? ',' : '');
     }
 
     /**
      * Returns the precision value if the DECIMAL style is being used and the FRACTION_DIGITS attribute is uninitialized.
      *
-     * @param int|float $value The value to get the precision from if the FRACTION_DIGITS attribute is uninitialized
+     * @param int|float $value The value to format
      */
     private function getUninitializedPrecision($value, int $precision): int
     {
@@ -736,10 +741,8 @@ abstract class NumberFormatter
         }
 
         if (!$this->isInitializedAttribute(self::FRACTION_DIGITS)) {
-            preg_match('/.*\.(.*)/', (string) $value, $digits);
-            if (isset($digits[1])) {
-                $precision = \strlen($digits[1]);
-            }
+            // the "#,##0.###" pattern of the en locale rounds to 3 fraction digits
+            $precision = 3;
         }
 
         return $precision;
