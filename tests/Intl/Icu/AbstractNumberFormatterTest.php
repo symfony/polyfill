@@ -404,6 +404,11 @@ abstract class AbstractNumberFormatterTest extends TestCase
     public static function formatFractionDigitsProvider()
     {
         yield [1.123, '1.123', null, 0];
+        yield [1234.5678, '1,234.568', null, 0];
+        yield [1.5, '1.5', null, 0];
+        yield [2.0, '2', null, 0];
+        yield [0.000123, '0', null, 0];
+        yield [1.0E+15, '1,000,000,000,000,000', null, 0];
         yield [1.123, '1', 0, 0];
         yield [1.123, '1.1', 1, 1];
         yield [1.123, '1.12', 2, 2];
