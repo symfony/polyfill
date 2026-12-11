@@ -79,12 +79,21 @@ class IntlDateFormatterTest extends AbstractIntlDateFormatterTest
         }
     }
 
-    public function testFormatWithUnimplementedChars()
+    /**
+     * @dataProvider unimplementedCharsProvider
+     */
+    public function testFormatWithUnimplementedChars(string $pattern)
     {
         $this->expectException(NotImplementedException::class);
-        $pattern = 'Y';
         $formatter = $this->getDateFormatter('en', IntlDateFormatter::MEDIUM, IntlDateFormatter::SHORT, 'UTC', IntlDateFormatter::GREGORIAN, $pattern);
         $formatter->format(0);
+    }
+
+    public static function unimplementedCharsProvider(): iterable
+    {
+        foreach (['Y', 'O', 'OOOO', 'X', 'XXX', 'x', 'xxx', 'U', 'r', 'b', 'B'] as $pattern) {
+            yield $pattern => [$pattern];
+        }
     }
 
     public function testFormatWithNonIntegerTimestamp()
