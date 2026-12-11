@@ -88,6 +88,31 @@ abstract class AbstractNumberFormatterTest extends TestCase
     }
 
     /**
+     * @dataProvider formatCurrencyWithFractionDigitsProvider
+     */
+    public function testFormatCurrencyWithFractionDigits($value, $currency, $fractionDigits, $expected)
+    {
+        if (!\defined('INTL_ICU_VERSION') || version_compare(\INTL_ICU_VERSION, '63.1', '<')) {
+            $this->markTestSkipped('ICU version 63.1 is required.');
+        }
+
+        $formatter = static::getNumberFormatter('en', NumberFormatter::CURRENCY);
+        $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, $fractionDigits);
+        $this->assertSame($expected, $formatter->formatCurrency($value, $currency));
+    }
+
+    public static function formatCurrencyWithFractionDigitsProvider()
+    {
+        return [
+            [1.5, 'USD', 0, '$2'],
+            [1234.5678, 'USD', 1, '$1,234.6'],
+            [1.5, 'USD', 3, '$1.500'],
+            [-100, 'EUR', 0, '-€100'],
+            [1000.12, 'JPY', 2, '¥1,000.12'],
+        ];
+    }
+
+    /**
      * @dataProvider formatCurrencyWithCurrencyStyleCostaRicanColonsRoundingProvider
      */
     public function testFormatCurrencyWithCurrencyStyleCostaRicanColonsRounding($value, $currency, $symbol, $expected)

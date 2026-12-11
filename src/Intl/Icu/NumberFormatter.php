@@ -308,7 +308,7 @@ abstract class NumberFormatter
         if (null === $symbol = Currencies::getSymbol($currency)) {
             return false;
         }
-        $fractionDigits = Currencies::getFractionDigits($currency);
+        $fractionDigits = $this->getCurrencyFractionDigits($currency);
 
         $amount = $this->roundCurrency($amount, $currency);
 
@@ -655,9 +655,21 @@ abstract class NumberFormatter
      * @see http://en.wikipedia.org/wiki/Swedish_rounding
      * @see http://www.docjar.com/html/api/com/ibm/icu/util/Currency.java.html#1007
      */
+    /**
+     * The number of fraction digits of the currency, unless the FRACTION_DIGITS attribute was set.
+     */
+    private function getCurrencyFractionDigits(string $currency): int
+    {
+        if ($this->isInitializedAttribute(self::FRACTION_DIGITS)) {
+            return $this->getAttribute(self::FRACTION_DIGITS);
+        }
+
+        return Currencies::getFractionDigits($currency);
+    }
+
     private function roundCurrency(float $value, string $currency): float
     {
-        $fractionDigits = Currencies::getFractionDigits($currency);
+        $fractionDigits = $this->getCurrencyFractionDigits($currency);
         $roundingIncrement = Currencies::getRoundingIncrement($currency);
 
         // Round with the formatter rounding mode
