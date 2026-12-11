@@ -325,6 +325,14 @@ class GraphemeTest extends TestCase
         $this->assertFalse(grapheme_strpos('', 'b', 0));
         $this->assertFalse(grapheme_strrpos('', 'b', 0));
 
+        if (80000 <= \PHP_VERSION_ID) {
+            // but it contains the empty needle, as with strpos()
+            $this->assertSame(0, grapheme_strpos('', ''));
+            $this->assertSame(0, grapheme_stripos('', ''));
+            $this->assertSame(0, grapheme_strrpos('', ''));
+            $this->assertSame(0, grapheme_strripos('', ''));
+        }
+
         // the calls must be literal, a variable function would bypass the polyfilled functions
         $calls = [
             'grapheme_strpos' => static function ($s, $offset) { return grapheme_strpos($s, 'b', $offset); },
