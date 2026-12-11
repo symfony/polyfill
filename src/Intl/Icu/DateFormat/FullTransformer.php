@@ -25,7 +25,7 @@ class FullTransformer
 {
     private $quoteMatch = "'(?:[^']+|'')*'";
     private $implementedChars = 'MLydQqhDEaHkKmsz';
-    private $notImplementedChars = 'GYuwWFgecSAZvVW';
+    private $notImplementedChars = 'GYuwWFgecSAZvVObBUrXx';
     private $regExp;
 
     /**
