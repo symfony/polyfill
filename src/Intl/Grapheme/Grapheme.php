@@ -393,7 +393,8 @@ final class Grapheme
             throw new \ValueError(self::POSITION_FUNCTIONS[$mode].'(): Argument #3 ($offset) must be contained in argument #1 ($haystack)');
         }
         if ('' === $s) {
-            return false;
+            // only the empty needle is found in the empty haystack, as with strpos()
+            return '' === $needle ? 0 : false;
         }
         if ($offset > 0) {
             $s = self::grapheme_substr($s, $offset);
