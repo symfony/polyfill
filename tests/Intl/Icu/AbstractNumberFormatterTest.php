@@ -401,6 +401,47 @@ abstract class AbstractNumberFormatterTest extends TestCase
         }
     }
 
+    /**
+     * @dataProvider formatNegativeRoundedToZeroProvider
+     */
+    public function testFormatNegativeRoundedToZero($value, $fractionDigits, $expected)
+    {
+        $formatter = static::getNumberFormatter('en', NumberFormatter::DECIMAL);
+        $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, $fractionDigits);
+
+        $this->assertSame($expected, $formatter->format($value));
+    }
+
+    public static function formatNegativeRoundedToZeroProvider()
+    {
+        yield [-0.4, 0, '-0'];
+        yield [-0.004, 2, '-0.00'];
+        yield [-0.0, 1, '-0.0'];
+        yield [0.0, 1, '0.0'];
+        yield [-1.5, 0, '-2'];
+    }
+
+    /**
+     * @dataProvider formatCurrencyNegativeRoundedToZeroProvider
+     */
+    public function testFormatCurrencyNegativeRoundedToZero($value, $currency, $expected)
+    {
+        if (!\defined('INTL_ICU_VERSION') || version_compare(\INTL_ICU_VERSION, '63.1', '<')) {
+            $this->markTestSkipped('ICU version 63.1 is required.');
+        }
+
+        $formatter = static::getNumberFormatter('en', NumberFormatter::CURRENCY);
+
+        $this->assertSame($expected, $formatter->formatCurrency($value, $currency));
+    }
+
+    public static function formatCurrencyNegativeRoundedToZeroProvider()
+    {
+        yield [-0.004, 'USD', '-$0.00'];
+        yield [-0.4, 'JPY', '-¥0'];
+        yield [-0.0, 'EUR', '-€0.00'];
+    }
+
     public static function formatFractionDigitsProvider()
     {
         yield [1.123, '1.123', null, 0];
