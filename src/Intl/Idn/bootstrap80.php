@@ -54,7 +54,7 @@ if (!defined('U_STRINGPREP_CHECK_BIDI_ERROR')) {
     define('U_STRINGPREP_CHECK_BIDI_ERROR', 66562);
 }
 if (!defined('IDNA_DEFAULT')) {
-    define('IDNA_DEFAULT', 0);
+    define('IDNA_DEFAULT', 48);
 }
 if (!defined('IDNA_ALLOW_UNASSIGNED')) {
     define('IDNA_ALLOW_UNASSIGNED', 1);

@@ -272,6 +272,26 @@ class IdnTest extends TestCase
     }
 
     /**
+     * @dataProvider deviationCharactersProvider
+     */
+    public function testDefaultProcessingIsNontransitional($decoded, $encoded, $transitional)
+    {
+        $this->assertSame($encoded, Idn::idn_to_ascii($decoded));
+        $this->assertSame($decoded, Idn::idn_to_utf8($encoded));
+        $this->assertSame($decoded, Idn::idn_to_utf8($decoded));
+        $this->assertSame($transitional, Idn::idn_to_utf8($decoded, 0));
+    }
+
+    public static function deviationCharactersProvider()
+    {
+        return [
+            ['straße.de', 'xn--strae-oqa.de', 'strasse.de'],
+            ['βόλος.com', 'xn--nxasmm1c.com', 'βόλοσ.com'],
+            ["\u{0DC1}\u{0DCA}\u{200D}\u{0DBB}\u{0DD3}.com", 'xn--10cl1a0b660p.com', "\u{0DC1}\u{0DCA}\u{0DBB}\u{0DD3}.com"],
+        ];
+    }
+
+    /**
      * @dataProvider domainNamesUppercaseUTS46Provider
      */
     public function testUppercaseUTS46($decoded, $ascii, $encoded)
@@ -470,7 +490,7 @@ class IdnTest extends TestCase
     public static function captialSharpSProvider()
     {
         return [
-            ['Faß.de', 'fass.de', \IDNA_DEFAULT],
+            ['Faß.de', 'fass.de', 0],
             ['Faß.de', 'faß.de', \IDNA_NONTRANSITIONAL_TO_UNICODE],
         ];
     }
