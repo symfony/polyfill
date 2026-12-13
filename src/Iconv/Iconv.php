@@ -541,7 +541,7 @@ final class Iconv
             $length = $rx;
         }
 
-        $rx = '/^'.($start ? self::pregOffset($start) : '').'('.self::pregOffset($length).')/u';
+        $rx = '/^'.($start ? self::pregOffset($start) : '').'('.self::pregOffset($length).')/us';
 
         $s = preg_match($rx, $s, $s) ? $s[1] : '';
 
