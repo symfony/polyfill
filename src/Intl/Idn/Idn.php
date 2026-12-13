@@ -40,7 +40,8 @@ final class Idn
     public const INTL_IDNA_VARIANT_2003 = 0;
     public const INTL_IDNA_VARIANT_UTS46 = 1;
 
-    public const IDNA_DEFAULT = 0;
+    /** Nontransitional processing, same as ICU 76+. */
+    public const IDNA_DEFAULT = self::IDNA_NONTRANSITIONAL_TO_ASCII | self::IDNA_NONTRANSITIONAL_TO_UNICODE;
     public const IDNA_ALLOW_UNASSIGNED = 1;
     public const IDNA_USE_STD3_RULES = 2;
     public const IDNA_CHECK_BIDI = 4;
