@@ -467,7 +467,23 @@ final class Iconv
             }
         }
 
-        if ($offset = (int) $offset) {
+        $length = ($offset = (int) $offset) ? self::iconv_strlen($haystack, 'utf-8') : 0;
+
+        if (0 > $offset) {
+            $offset += $length;
+        }
+        if (0 <= $offset && '' === (string) $needle) {
+            return false;
+        }
+        if (0 > $offset || $offset > $length) {
+            if (\PHP_VERSION_ID >= 80000 && preg_match('//u', $haystack) && preg_match('//u', $needle)) {
+                throw new \ValueError('iconv_strpos(): Argument #3 ($offset) must be contained in argument #1 ($haystack)');
+            }
+
+            return false;
+        }
+
+        if ($offset) {
             $haystack = self::iconv_substr($haystack, $offset, 2147483647, 'utf-8');
         }
         $pos = strpos($haystack, $needle);

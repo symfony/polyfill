@@ -68,6 +68,57 @@ class IconvTest extends TestCase
     }
 
     /**
+     * @covers \Symfony\Polyfill\Iconv\Iconv::iconv_strpos
+     */
+    public function testIconvStrposWithOffset()
+    {
+        $this->assertSame(4, iconv_strpos('déjà déjà', ' ', 4, 'UTF-8'));
+        $this->assertSame(6, iconv_strpos('déjà déjà', 'é', 2, 'UTF-8'));
+        $this->assertSame(6, iconv_strpos('déjà déjà', 'é', -4, 'UTF-8'));
+        $this->assertSame(1, iconv_strpos('déjà déjà', 'é', -9, 'UTF-8'));
+        $this->assertFalse(iconv_strpos('déjà déjà', 'é', -2, 'UTF-8'));
+        $this->assertFalse(iconv_strpos('déjà', 'd', 4, 'UTF-8'));
+        $this->assertSame(6, iconv_strpos("d\xE9j\xE0 d\xE9j\xE0", "\xE9", -4, 'ISO-8859-1'));
+    }
+
+    /**
+     * @covers \Symfony\Polyfill\Iconv\Iconv::iconv_strpos
+     */
+    public function testIconvStrposWithEmptyNeedle()
+    {
+        $this->assertFalse(iconv_strpos('déjà', '', 0, 'UTF-8'));
+        $this->assertFalse(iconv_strpos('déjà', '', 2, 'UTF-8'));
+        $this->assertFalse(iconv_strpos('déjà', '', -2, 'UTF-8'));
+        $this->assertFalse(iconv_strpos('', '', 0, 'UTF-8'));
+    }
+
+    /**
+     * @covers \Symfony\Polyfill\Iconv\Iconv::iconv_strpos
+     *
+     * @requires PHP 8
+     *
+     * @testWith [-5]
+     *           [5]
+     */
+    public function testIconvStrposWithOffsetOutOfBounds(int $offset)
+    {
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('iconv_strpos(): Argument #3 ($offset) must be contained in argument #1 ($haystack)');
+
+        iconv_strpos('déjà', 'é', $offset, 'UTF-8');
+    }
+
+    /**
+     * @covers \Symfony\Polyfill\Iconv\Iconv::iconv_strpos
+     */
+    public function testIconvStrposWithIllFormedString()
+    {
+        $this->assertFalse(@iconv_strpos("d\xE9", 'd', 9, 'UTF-8'));
+        $this->assertFalse(@iconv_strpos("d\xE9", 'd', -9, 'UTF-8'));
+        $this->assertFalse(@iconv_strpos('d', "\xE9", 9, 'UTF-8'));
+    }
+
+    /**
      * @covers \Symfony\Polyfill\Iconv\Iconv::iconv_substr
      */
     public function testIconvSubstr()
