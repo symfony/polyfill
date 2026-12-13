@@ -81,6 +81,9 @@ class IconvTest extends TestCase
         $this->assertSame("\xE9j", iconv_substr("d\xE9j\xE0", 1, -1, 'ISO-8859-1'));
         $this->assertSame("\x80", iconv_substr("d\xE9j\xE0 \x80", -1, 1, 'Windows-1252'));
         $this->assertSame("j\xE0 \x80", iconv_substr("d\xE9j\xE0 \x80", 2, 10, 'windows-1252'));
+        $this->assertSame("jà\nv", iconv_substr("déjà\nvu", 2, 4, 'UTF-8'));
+        $this->assertSame('vu', iconv_substr("déjà\nvu", 5, 2, 'UTF-8'));
+        $this->assertSame("\xE0\n", iconv_substr("d\xE9j\xE0\nvu", 3, 2, 'ISO-8859-1'));
     }
 
     /**
