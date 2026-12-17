@@ -160,6 +160,10 @@ class DurationTest extends TestCase
             'zero hours' => ['PT0H', 0],
             'hours are the biggest component' => ['PT1H1M1S', 3661],
             'components are not normalized' => ['PT1H60M60S', 7260],
+            'zero date components' => ['P0Y0M0DT0H10M0S', 600],
+            'zero weeks component' => ['P0W0DT10M', 600],
+            'zero date component without time' => ['P0D', 0],
+            'zero date component with leading zeros' => ['P00DT1S', 1],
         ];
     }
 
@@ -187,6 +191,9 @@ class DurationTest extends TestCase
             'unsupported weeks component' => ['P1W'],
             'unsupported days component' => ['P1D'],
             'days with a time component' => ['P1DT0S'],
+            'zero and non-zero date components' => ['P0Y1MT0S'],
+            'zero days with an empty time component' => ['P0DT'],
+            'zero date components in the wrong order' => ['P0D0YT1S'],
             'unknown time unit' => ['PT1X'],
             'trailing unit without value' => ['PT1HS'],
             'fractional seconds (dot)' => ['PT1.5S'],
