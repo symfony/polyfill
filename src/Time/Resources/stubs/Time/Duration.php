@@ -34,15 +34,22 @@ if (\PHP_VERSION_ID < 80600) {
         /**
          * Regular expression to parse an ISO-8601 duration string.
          *
-         * Year, Month, Week and Day components are intentionally not supported.
+         * Year, Month, Week and Day components are only accepted when they are zero.
          * The biggest supported component is Hour.
          */
         private const REGEXP_ISO8601 = '@^
-            PT
-            (?=(?:\d+H|\d+M|\d+S)) # look ahead to avoid PT without argument
-            (?:(?<hour>\d+)H)?
-            (?:(?<minute>\d+)M)?
-            (?:(?<second>\d+)S)?
+            P
+            (?:0+Y)?
+            (?:0+M)?
+            (?:0+W)?
+            (?:0+D)?
+            (?:
+                T
+                (?:(?<hour>\d+)H)?
+                (?:(?<minute>\d+)M)?
+                (?:(?<second>\d+)S)?
+            )?
+            (?<![PT]) # look behind to avoid P or T without argument
         $@x';
 
         /**
@@ -169,7 +176,7 @@ if (\PHP_VERSION_ID < 80600) {
         }
 
         /**
-         * Parse a ISO-8601 period. ISO-8601 periods with a date component will be rejected.
+         * Parse a ISO-8601 period. ISO-8601 periods with a non-zero date component will be rejected.
          * The biggest allowed component is H.
          *
          * @throws TimeException
