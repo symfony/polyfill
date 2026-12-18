@@ -90,6 +90,10 @@ Polyfills are provided for:
 - the `Filter\FilterFailedException` class introduced in PHP 8.5;
 - the `grapheme_levenshtein` function introduced in PHP 8.5;
 - the `locale_is_right_to_left` function introduced in PHP 8.5;
+- the `Uri\Rfc3986\Uri` class introduced in PHP 8.5 (requires PHP >= 8.2; read-only: no `with*()`, `resolve()`, `equals()`, base URL nor serialization);
+- the `Uri\UriException` class introduced in PHP 8.5;
+- the `Uri\InvalidUriException` class introduced in PHP 8.5;
+- the `Uri\UriComparisonMode` enum introduced in PHP 8.5 (requires PHP >= 8.1);
 - the `clamp` function introduced in PHP 8.6;
 - the `ARRAY_FILTER_USE_VALUE` constant introduced in PHP 8.6;
 - the `SortDirection` enum introduced in PHP 8.6;
