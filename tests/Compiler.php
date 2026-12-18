@@ -289,6 +289,41 @@ class Compiler
         file_put_contents($out_dir.'eastAsianWidthRegexp.php', "<?php\n\n// from W and F in https://unicode.org/Public/UNIDATA/EastAsianWidth.txt\n\nreturn '/[".$regexp."]/u';\n");
     }
 
+    public static function titleCaseRegexp($out_dir)
+    {
+        $classes = ['Cased' => [], 'Case_Ignorable' => []];
+
+        $h = fopen(self::getFile('DerivedCoreProperties.txt'), 'r');
+        while (false !== $m = fgets($h)) {
+            if (!preg_match('/^([0-9A-F]+)(?:\.\.([0-9A-F]+))?\s*;\s*(Case_Ignorable|Cased)\b/', $m, $m)) {
+                continue;
+            }
+
+            $start = hexdec($m[1]);
+            $end = hexdec($m[2] ?: $m[1]);
+            $ranges = &$classes[$m[3]];
+
+            if ($ranges && $ranges[\count($ranges) - 1][1] + 1 === $start) {
+                $ranges[\count($ranges) - 1][1] = $end;
+            } else {
+                $ranges[] = [$start, $end];
+            }
+            unset($ranges);
+        }
+        fclose($h);
+
+        $regexp = [];
+        foreach ($classes as $name => $ranges) {
+            $regexp[$name] = '';
+            foreach ($ranges as [$start, $end]) {
+                $regexp[$name] .= $start === $end ? \sprintf('\x{%04X}', $start) : \sprintf('\x{%04X}-\x{%04X}', $start, $end);
+            }
+        }
+
+        // A word is a run of Cased and Case_Ignorable characters; its first Cased character is the one to title-case
+        file_put_contents($out_dir.'titleCaseRegexp.php', "<?php\n\n// from Cased and Case_Ignorable in https://unicode.org/Public/UNIDATA/DerivedCoreProperties.txt\n\nreturn '/([".$regexp['Cased']."])((?:[".$regexp['Cased']."]|[".$regexp['Case_Ignorable']."])*+)/u';\n");
+    }
+
     public static function wordBreakRegexp($out_dir, $ucd_dir)
     {
         $props = [];

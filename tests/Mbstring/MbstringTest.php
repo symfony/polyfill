@@ -563,6 +563,29 @@ class MbstringTest extends TestCase
     }
 
     /**
+     * @covers \Symfony\Polyfill\Mbstring\Mbstring::mb_convert_case
+     *
+     * @requires PHP 7.3
+     */
+    public function testStrCaseTitleWordBoundaries()
+    {
+        // Case-ignorable characters (apostrophes, full stops, colons) do not start a new word
+        $this->assertSame("O'neill", p::mb_convert_case("o'neill", \MB_CASE_TITLE));
+        $this->assertSame("Don't Stop", p::mb_convert_case("DON'T STOP", \MB_CASE_TITLE));
+        $this->assertSame("L'hopital", p::mb_convert_case("L'HOPITAL", \MB_CASE_TITLE));
+        $this->assertSame("Rock'n'roll", p::mb_convert_case("rock'n'roll", \MB_CASE_TITLE));
+        $this->assertSame('Hello.world', p::mb_convert_case('hello.world', \MB_CASE_TITLE));
+        $this->assertSame("'Hello", p::mb_convert_case("'hello", \MB_CASE_TITLE));
+
+        // Characters with a case mapping are word characters even when they are not letters
+        $this->assertSame('中A', p::mb_convert_case('中a', \MB_CASE_TITLE));
+        $this->assertSame('A中B', p::mb_convert_case('a中b', \MB_CASE_TITLE));
+        $this->assertSame('Ⅰⅱ', p::mb_convert_case('ⅰⅱ', \MB_CASE_TITLE));
+        $this->assertSame('Aⅰb', p::mb_convert_case('aⅰb', \MB_CASE_TITLE));
+        $this->assertSame('Ⓐⓑ', p::mb_convert_case('ⓐⓑ', \MB_CASE_TITLE));
+    }
+
+    /**
      * @covers \Symfony\Polyfill\Mbstring\Mbstring::mb_strtolower
      * @covers \Symfony\Polyfill\Mbstring\Mbstring::mb_strtoupper
      * @covers \Symfony\Polyfill\Mbstring\Mbstring::mb_convert_case
