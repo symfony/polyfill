@@ -246,7 +246,8 @@ class Php83Test extends TestCase
     {
         yield [0, 0, 'json_validate(): Argument #2 ($depth) must be greater than 0'];
         if (\PHP_INT_MAX > 2147483647) {
-            yield [\PHP_INT_MAX, 0, 'json_validate(): Argument #2 ($depth) must be less than 2147483647'];
+            // newer PHP releases say "less than or equal to", older ones "less than"
+            yield [\PHP_INT_MAX, 0, 'json_validate(): Argument #2 ($depth) must be less than'];
         }
         if (\defined('JSON_INVALID_UTF8_IGNORE')) {
             yield [
