@@ -874,7 +874,11 @@ final class Mbstring
             return false;
         }
 
-        if (0x80 > $code %= 0x200000) {
+        if (0 > $code || 0x10FFFF < $code || (0xD800 <= $code && 0xDFFF >= $code)) {
+            return false;
+        }
+
+        if (0x80 > $code) {
             $s = \chr($code);
         } elseif (0x800 > $code) {
             $s = \chr(0xC0 | $code >> 6).\chr(0x80 | $code & 0x3F);
