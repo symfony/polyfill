@@ -1704,6 +1704,23 @@ class MbstringTest extends TestCase
     }
 
     /**
+     * @covers \Symfony\Polyfill\Mbstring\Mbstring::mb_trim
+     * @covers \Symfony\Polyfill\Mbstring\Mbstring::mb_rtrim
+     */
+    public function testMbTrimLongInnerRun()
+    {
+        // A run that does not end the string was scanned again from each of its characters:
+        // quadratic without the PCRE JIT, and past pcre.backtrack_limit preg_replace() failed
+        $string = 'a'.str_repeat(' ', 1000001).'a';
+
+        $this->assertSame($string, mb_trim($string));
+        $this->assertSame($string, mb_rtrim($string));
+        $this->assertSame($string, mb_rtrim($string, ' '));
+        $this->assertSame($string, mb_trim(' '.$string.' '));
+        $this->assertSame(' '.$string, mb_rtrim(' '.$string.' '));
+    }
+
+    /**
      * @requires PHP 8
      */
     public function testMbTrimException()
@@ -1787,6 +1804,9 @@ class MbstringTest extends TestCase
         yield [" \xE9 ", " \xE9 ", '', 'ISO-8859-1'];
 
         yield ['f', 'foo', 'oo'];
+        yield ['a  b', '  a  b  '];
+        yield ["a \u{3000}\t b", "\u{3000}a \u{3000}\t b \u{3000}"];
+        yield ['axxb', 'xxaxxbxx', 'x'];
 
         yield ["foo\n", "foo\n", 'o'];
     }
@@ -1822,6 +1842,9 @@ class MbstringTest extends TestCase
         yield ['　あいうえお', '　あいうえお　'];
 
         yield [' abcd ', ' abcd ', ''];
+        yield ['  a  b', '  a  b  '];
+        yield ["\u{3000}a \u{3000}\t b", "\u{3000}a \u{3000}\t b \u{3000}"];
+        yield ['xxaxxb', 'xxaxxbxx', 'x'];
 
         yield ["foo\n", "foo\n", 'o'];
     }

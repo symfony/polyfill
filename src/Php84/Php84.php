@@ -136,7 +136,7 @@ final class Php84
     /** @return string|false */
     public static function mb_trim(string $string, ?string $characters = null, ?string $encoding = null)
     {
-        return self::mb_internal_trim('{^[%s]+|[%1$s]+$}Du', $string, $characters, $encoding, __FUNCTION__);
+        return self::mb_internal_trim('{^[%s]+|[%1$s]++(?:$|(*SKIP)(*FAIL))}Du', $string, $characters, $encoding, __FUNCTION__);
     }
 
     /** @return string|false */
@@ -148,7 +148,7 @@ final class Php84
     /** @return string|false */
     public static function mb_rtrim(string $string, ?string $characters = null, ?string $encoding = null)
     {
-        return self::mb_internal_trim('{[%s]+$}Du', $string, $characters, $encoding, __FUNCTION__);
+        return self::mb_internal_trim('{[%s]++(?:$|(*SKIP)(*FAIL))}Du', $string, $characters, $encoding, __FUNCTION__);
     }
 
     /** @return string|false */
