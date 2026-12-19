@@ -1256,6 +1256,17 @@ class MbstringTest extends TestCase
     /**
      * @covers \Symfony\Polyfill\Mbstring\Mbstring::mb_chr
      */
+    public function testChrWithInvalidCodePoint()
+    {
+        $this->assertFalse(mb_chr(-1));
+        $this->assertFalse(mb_chr(0xD800));
+        $this->assertFalse(mb_chr(0xDFFF));
+        $this->assertFalse(mb_chr(0x110000));
+        $this->assertFalse(mb_chr(0x200041));
+        $this->assertSame("\xF4\x8F\xBF\xBF", mb_chr(0x10FFFF));
+        $this->assertSame("\xEF\xBF\xBE", mb_chr(0xFFFE));
+    }
+
     public function testChrWithInvalidEncoding()
     {
         if (80000 > \PHP_VERSION_ID) {
