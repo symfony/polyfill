@@ -58,6 +58,15 @@ namespace Symfony\Polyfill\Intl\MessageFormatter;
  */
 class MessageFormatter
 {
+    /**
+     * Matches the argument names that ICU accepts: no Pattern_Syntax nor Pattern_White_Space characters, except around the name.
+     *
+     * Unicode guarantees that these two properties never change.
+     */
+    private const ARGUMENT_NAME_REGEXP = '/^['.self::WHITE_SPACE.']*+(?!0[0-9]++['.self::WHITE_SPACE.']*+$)[^'.self::WHITE_SPACE.self::SYNTAX.']++['.self::WHITE_SPACE.']*+$/Du';
+    private const WHITE_SPACE = '\x{0009}-\x{000D}\x{0020}\x{0085}\x{200E}\x{200F}\x{2028}\x{2029}';
+    private const SYNTAX = '\x{0021}-\x{002F}\x{003A}-\x{0040}\x{005B}-\x{005E}\x{0060}\x{007B}-\x{007E}\x{00A1}-\x{00A7}\x{00A9}\x{00AB}-\x{00AC}\x{00AE}\x{00B0}-\x{00B1}\x{00B6}\x{00BB}\x{00BF}\x{00D7}\x{00F7}\x{2010}-\x{2027}\x{2030}-\x{203E}\x{2041}-\x{2053}\x{2055}-\x{205E}\x{2190}-\x{245F}\x{2500}-\x{2775}\x{2794}-\x{2BFF}\x{2E00}-\x{2E7F}\x{3001}-\x{3003}\x{3008}-\x{3020}\x{3030}\x{FD3E}-\x{FD3F}\x{FE45}-\x{FE46}';
+
     private $locale;
     private $pattern;
     private $tokens;
@@ -186,6 +195,9 @@ class MessageFormatter
         foreach ($tokens as $token) {
             if (!\is_array($token)) {
                 continue;
+            }
+            if (!preg_match(self::ARGUMENT_NAME_REGEXP, $token[0])) {
+                throw new \DomainException('Message pattern is invalid.');
             }
             $type = isset($token[1]) ? trim($token[1]) : 'none';
             switch ($type) {
