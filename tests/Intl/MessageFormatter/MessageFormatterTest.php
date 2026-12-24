@@ -494,6 +494,38 @@ _MSG_
             'nested select without other' => ['{n, plural, other {{x, select, brown {a}}}}'],
             'unclosed nested braces' => ['#{{{{{}}}}{'],
             'unclosed quoted brace' => ["{n, select, other {'#'}}"],
+            'empty argument name' => ['{}'],
+            'blank argument name' => ['{ , number}'],
+            'argument name with a dot' => ['{user.name}'],
+            'argument name with a dash' => ['{first-name}'],
+            'argument name with a space' => ['{first name}'],
+            'argument name with a hash' => ['{n#}'],
+            'argument name with an apostrophe' => ["{n'}"],
+            'argument name with a brace' => ['{n{0}}'],
+            'argument name with a non-ASCII symbol' => ['{a→b}'],
+            'argument number with a leading zero' => ['{01}'],
+            'negative argument number' => ['{-1}'],
+            'nested argument name with a dot' => ['{n, plural, other {{user.name}}}'],
+        ];
+    }
+
+    /**
+     * @dataProvider validArgumentNames
+     */
+    public function testValidArgumentNames($pattern, $name)
+    {
+        $this->assertSame('foo', MessageFormatter::formatMessage('en_US', $pattern, [$name => 'foo']));
+    }
+
+    public static function validArgumentNames()
+    {
+        return [
+            'zero' => ['{0}', 0],
+            'number' => ['{10}', 10],
+            'digits then letters' => ['{0a}', '0a'],
+            'underscore' => ['{_first_name}', '_first_name'],
+            'non-ASCII letters' => ['{prénom}', 'prénom'],
+            'surrounded by spaces' => ["{ \tname\n }", 'name'],
         ];
     }
 
